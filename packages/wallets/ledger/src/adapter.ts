@@ -1,6 +1,13 @@
 import type { default as Transport } from '@ledgerhq/hw-transport';
 import type { default as TransportWebHID } from '@ledgerhq/hw-transport-webhid';
-import type { WalletName } from '@solana/wallet-adapter-base';
+import type {
+    DecryptShieldedInput,
+    DecryptShieldedOutput,
+    GetShieldedPublicKeysOutput,
+    GrantShieldedViewInput,
+    GrantShieldedViewOutput,
+    WalletName,
+} from '@solana/wallet-adapter-base';
 import {
     BaseSignerWalletAdapter,
     WalletConnectionError,
@@ -15,10 +22,19 @@ import {
 } from '@solana/wallet-adapter-base';
 import type { PublicKey, Transaction, TransactionVersion, VersionedTransaction } from '@solana/web3.js';
 import './polyfills/index.js';
+import { type LedgerShieldedConfig, LedgerShieldedSession } from './shielded.js';
 import { getDerivationPath, getPublicKey, signTransaction } from './util.js';
 
 export interface LedgerWalletAdapterConfig {
     derivationPath?: Buffer;
+    /** Optional HID/BLE transport factory; defaults to `@ledgerhq/hw-transport-webhid` in browsers. */
+    createTransport?: () => Promise<Transport>;
+    /**
+     * Enable wallet-held shielded keys (`tspp-v1`). When configured, the adapter
+     * exposes `getShieldedPublicKeys`, `decryptShielded`, and `grantShieldedView`
+     * so `useWallet().shielded` becomes available.
+     */
+    shielded?: LedgerShieldedConfig;
 }
 
 export const LedgerWalletName = 'Ledger' as WalletName<'Ledger'>;
@@ -31,23 +47,72 @@ export class LedgerWalletAdapter extends BaseSignerWalletAdapter {
     supportedTransactionVersions: ReadonlySet<TransactionVersion> = new Set(['legacy', 0]);
 
     private _derivationPath: Buffer;
+    private _createTransport?: () => Promise<Transport>;
+    private _shieldedSession: LedgerShieldedSession | null;
     private _connecting: boolean;
     private _transport: Transport | null;
     private _publicKey: PublicKey | null;
-    private _readyState: WalletReadyState =
-        typeof window === 'undefined' ||
-        typeof document === 'undefined' ||
-        typeof navigator === 'undefined' ||
-        !navigator.hid
-            ? WalletReadyState.Unsupported
-            : WalletReadyState.Loadable;
+    private _readyState: WalletReadyState;
+
+    declare getShieldedPublicKeys?: () => Promise<GetShieldedPublicKeysOutput>;
+    declare decryptShielded?: (input: DecryptShieldedInput) => Promise<DecryptShieldedOutput>;
+    declare grantShieldedView?: (input: GrantShieldedViewInput) => Promise<GrantShieldedViewOutput>;
 
     constructor(config: LedgerWalletAdapterConfig = {}) {
         super();
         this._derivationPath = config.derivationPath || getDerivationPath(0, 0);
+        this._createTransport = config.createTransport;
         this._connecting = false;
         this._transport = null;
         this._publicKey = null;
+        this._readyState =
+            config.createTransport ||
+            (typeof window !== 'undefined' &&
+                typeof document !== 'undefined' &&
+                typeof navigator !== 'undefined' &&
+                Boolean(navigator.hid))
+                ? WalletReadyState.Loadable
+                : WalletReadyState.Unsupported;
+
+        if (config.shielded) {
+            const session = new LedgerShieldedSession(config.shielded);
+            this._shieldedSession = session;
+            const getConnection = () =>
+                this._transport && this._publicKey
+                    ? {
+                          transport: this._transport,
+                          publicKey: this._publicKey,
+                          derivationPath: this._derivationPath,
+                      }
+                    : null;
+
+            this.getShieldedPublicKeys = async () => {
+                try {
+                    return await session.getPublicKeys(getConnection);
+                } catch (error: any) {
+                    this.emit('error', error);
+                    throw error;
+                }
+            };
+            this.decryptShielded = async (input) => {
+                try {
+                    return await session.decrypt(getConnection, input);
+                } catch (error: any) {
+                    this.emit('error', error);
+                    throw error;
+                }
+            };
+            this.grantShieldedView = async (input) => {
+                try {
+                    return await session.grantView(getConnection, input);
+                } catch (error: any) {
+                    this.emit('error', error);
+                    throw error;
+                }
+            };
+        } else {
+            this._shieldedSession = null;
+        }
     }
 
     get publicKey() {
@@ -69,18 +134,26 @@ export class LedgerWalletAdapter extends BaseSignerWalletAdapter {
 
             this._connecting = true;
 
-            let TransportWebHIDClass: typeof TransportWebHID;
-            try {
-                TransportWebHIDClass = (await import('@ledgerhq/hw-transport-webhid')).default;
-            } catch (error: any) {
-                throw new WalletLoadError(error?.message, error);
-            }
-
             let transport: Transport;
-            try {
-                transport = await TransportWebHIDClass.create();
-            } catch (error: any) {
-                throw new WalletConnectionError(error?.message, error);
+            if (this._createTransport) {
+                try {
+                    transport = await this._createTransport();
+                } catch (error: any) {
+                    throw new WalletConnectionError(error?.message, error);
+                }
+            } else {
+                let TransportWebHIDClass: typeof TransportWebHID;
+                try {
+                    TransportWebHIDClass = (await import('@ledgerhq/hw-transport-webhid')).default;
+                } catch (error: any) {
+                    throw new WalletLoadError(error?.message, error);
+                }
+
+                try {
+                    transport = await TransportWebHIDClass.create();
+                } catch (error: any) {
+                    throw new WalletConnectionError(error?.message, error);
+                }
             }
 
             let publicKey: PublicKey;
@@ -106,6 +179,9 @@ export class LedgerWalletAdapter extends BaseSignerWalletAdapter {
 
     async disconnect(): Promise<void> {
         const transport = this._transport;
+        const account = this._publicKey?.toBase58();
+        this._shieldedSession?.clear(account);
+
         if (transport) {
             transport.off('disconnect', this._disconnected);
 
@@ -144,6 +220,9 @@ export class LedgerWalletAdapter extends BaseSignerWalletAdapter {
 
     private _disconnected = () => {
         const transport = this._transport;
+        const account = this._publicKey?.toBase58();
+        this._shieldedSession?.clear(account);
+
         if (transport) {
             transport.off('disconnect', this._disconnected);
 
