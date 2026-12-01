@@ -134,7 +134,9 @@ async function readPrivateOutputs() {
         throw new Error('Connect a wallet that supports shielded keys');
     }
     // 1. One approval covers decrypt until expiresAt. A live grant is returned
-    //    unchanged. The wallet clamps the lifetime to 30 minutes.
+    //    unchanged. The wallet clamps the lifetime to 30 minutes. Pass the
+    //    account's `derivationVersion` ('v0' | 'v1', default 'v0') from its
+    //    on-chain registry record consistently across all three calls.
     const { expiresAt } = await shielded.grantView({ durationSeconds: 30 * 60 });
 
     // 2. Public keys. The shielded address contains the nullifier public key.

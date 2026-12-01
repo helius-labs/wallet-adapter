@@ -6,11 +6,30 @@ export type ShieldedKeysProtocol = 'tspp-v1';
 /** Protocol recorded on view grants. Callers do not pass it. */
 export const SHIELDED_KEYS_PROTOCOL: ShieldedKeysProtocol = 'tspp-v1';
 
+/**
+ * Solana off-chain message format signed to derive TSPP shielded keys:
+ * - `'v0'`: 99-byte Solana off-chain v0 message (default).
+ * - `'v1'`: 64-byte Solana off-chain v1 message (Anza sRFC 38).
+ *
+ * `'v0'` and `'v1'` produce distinct shielded identities (`nullifier_pk` and `viewing_sk`).
+ * Wallets must fail closed when asked for an unsupported version and never silently fall back.
+ */
+export type ShieldedDerivationVersion = 'v0' | 'v1';
+
+export const DEFAULT_SHIELDED_DERIVATION_VERSION: ShieldedDerivationVersion = 'v0';
+
+export interface GetShieldedPublicKeysInput {
+    /** Off-chain derivation message format. Defaults to `'v0'` when omitted. */
+    readonly derivationVersion?: ShieldedDerivationVersion;
+}
+
 export interface GetShieldedPublicKeysOutput {
     /** 99-byte shielded address: signing identity, nullifier public key, and tagged viewing public key. */
     readonly shieldedAddress: Uint8Array;
     /** 33-byte tagged X25519 viewing public keys held by the wallet, current first. */
     readonly viewingPublicKeys: readonly Uint8Array[];
+    /** Off-chain derivation version used to derive these keys. Defaults to `'v0'` when omitted. */
+    readonly derivationVersion?: ShieldedDerivationVersion;
 }
 
 /** Cipher label of a ciphertext. */
@@ -31,6 +50,8 @@ export interface ShieldedDecryptRequest {
 
 export interface DecryptShieldedInput {
     readonly requests: readonly ShieldedDecryptRequest[];
+    /** Off-chain derivation message format. Defaults to `'v0'` when omitted. */
+    readonly derivationVersion?: ShieldedDerivationVersion;
 }
 
 /** Byte length of the account nullifier secret returned by `decryptShielded`. */
@@ -58,6 +79,8 @@ export interface GrantShieldedViewInput {
      * `1..SHIELDED_VIEW_GRANT_MAX_SECONDS` and sets the expiry from its own clock.
      */
     readonly durationSeconds: number;
+    /** Off-chain derivation message format. Defaults to `'v0'` when omitted. */
+    readonly derivationVersion?: ShieldedDerivationVersion;
 }
 
 export interface GrantShieldedViewOutput {
@@ -71,7 +94,7 @@ export interface GrantShieldedViewOutput {
  * and account is unexpired.
  */
 export interface Shielded {
-    getPublicKeys(): Promise<GetShieldedPublicKeysOutput>;
+    getPublicKeys(input?: GetShieldedPublicKeysInput): Promise<GetShieldedPublicKeysOutput>;
     decrypt(input: DecryptShieldedInput): Promise<DecryptShieldedOutput>;
     /**
      * Approve decrypt for this origin and account until `expiresAt`.
@@ -86,7 +109,7 @@ export interface Shielded {
  * account is unexpired.
  */
 export interface ShieldedKeysWalletAdapterProps<Name extends string = string> extends WalletAdapterProps<Name> {
-    getShieldedPublicKeys(): Promise<GetShieldedPublicKeysOutput>;
+    getShieldedPublicKeys(input?: GetShieldedPublicKeysInput): Promise<GetShieldedPublicKeysOutput>;
     /** The wallet asks the user to approve each batch, unless a live view grant covers it. */
     decryptShielded(input: DecryptShieldedInput): Promise<DecryptShieldedOutput>;
     /**

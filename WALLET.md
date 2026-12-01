@@ -20,14 +20,22 @@ nullifier and merge functions. `grantView` records a short permission to answer
 `decrypt` without another prompt. The grant holds no key material.
 
 ```ts
+type ShieldedDerivationVersion = 'v0' | 'v1';
+
 type TSPPShieldedKeysFeature = {
     'tspp:shieldedKeys': {
         version: '1.0.0';
         getPublicKeys(input: {
             account: WalletAccount;
-        }): Promise<{ shieldedAddress: Uint8Array; viewingPublicKeys: readonly Uint8Array[] }>;
+            derivationVersion?: ShieldedDerivationVersion; // defaults to 'v0'
+        }): Promise<{
+            shieldedAddress: Uint8Array;
+            viewingPublicKeys: readonly Uint8Array[];
+            derivationVersion?: ShieldedDerivationVersion;
+        }>;
         decrypt(input: {
             account: WalletAccount;
+            derivationVersion?: ShieldedDerivationVersion; // defaults to 'v0'
             requests: readonly {
                 ciphertext: Uint8Array;
                 viewingPublicKey: Uint8Array; // 33 bytes
@@ -39,6 +47,7 @@ type TSPPShieldedKeysFeature = {
         }): Promise<{ plaintexts: readonly Uint8Array[]; nullifierSecret: Uint8Array }>; // 31 bytes
         grantView(input: {
             account: WalletAccount;
+            derivationVersion?: ShieldedDerivationVersion; // defaults to 'v0'
             durationSeconds: number; // wallet clamps to 1..1800
         }): Promise<{ expiresAt: number }>; // unix milliseconds, wallet clock
     };
@@ -79,23 +88,30 @@ The wallet must:
    and state that approval reveals private balances, history, and the nullifier
    secret. Connection approval does not cover this.
 4. Store a view grant as the only new state. It records the origin, account,
-   `SHIELDED_KEYS_PROTOCOL` (`tspp-v1`), and `expiresAt`, and no key material.
-   `ShieldedViewGrantStore` in
-   `@solana/wallet-adapter-base` is the reference behavior:
+   `SHIELDED_KEYS_PROTOCOL` (`tspp-v1`), `derivationVersion` (`'v0'` or `'v1'`,
+   default `'v0'`), and `expiresAt`, and no key material. `ShieldedViewGrantStore`
+   in `@solana/wallet-adapter-base` is the reference behavior:
     - Clamp `durationSeconds` to `1..1800`. Set `expiresAt` from the wallet clock.
       Ignore a dapp-supplied expiry.
     - The approval dialog names the origin, the account, and the concrete end
       time, and states that this does not by itself sign a spend.
-    - If a grant for this origin and account is already live, return it and do not
-      prompt. Do not extend it. A longer request waits until it expires.
+    - If a grant for this origin, account, and derivation version is already live,
+      return it and do not prompt. Do not extend it. A longer request waits until
+      it expires.
     - Clear it on lock, disconnect, account switch, and as soon as `expiresAt` is
       reached. Keep it in the unlocked session only.
     - The grant covers `decrypt` only. It does not cover `signMessage` or `signIn`.
 5. Never return the derivation seed, the viewing secret, or a per-transaction
    viewing key. `decrypt` does return the nullifier secret. Keep the other secrets
    out of errors and logs.
-6. Reject `signMessage` and `signIn` requests whose signed bytes equal the
-   derivation message below. Otherwise a site could obtain the seed by signing it.
+6. Reject `signMessage` and `signIn` requests whose signed bytes equal either the
+   v0 or v1 derivation message below (or any payload prefixed with `"TSPP/derive/"`).
+   Otherwise a site could obtain the seed by signing it.
+7. Never silently fall back between `derivationVersion: 'v0'` and `'v1'`. Because
+   the two messages produce distinct signatures, they derive distinct shielded
+   identities (`nullifier_pk` and `viewing_sk`). If the wallet cannot sign the
+   requested `derivationVersion` (for example, a hardware wallet app that does not
+   support Solana off-chain v1), reject the request.
 
 An account whose signer does not produce the deterministic RFC 8032 Ed25519
 signature, such as a threshold or MPC signer, must not advertise the feature.
@@ -112,6 +128,8 @@ nullifier secret with the SDK for nullifiers and merge outputs.
 Derivation message bytes
 ([Helius derivation specification](https://www.helius.dev/docs/privacy/integration/wallet)):
 
+**`derivationVersion: 'v0'` (default, 99 bytes, Solana off-chain v0):**
+
 | Field              | Bytes                                                 |
 | ------------------ | ----------------------------------------------------- |
 | Signing domain     | `0xff` followed by ASCII `solana offchain` (16 bytes) |
@@ -122,6 +140,16 @@ Derivation message bytes
 | Signer             | Account's Ed25519 public key (32 bytes)               |
 | Payload length     | `0x0e 0x00` (14, little-endian u16)                   |
 | Payload            | UTF-8 `"TSPP/derive/v1"` (14 bytes)                   |
+
+**`derivationVersion: 'v1'` (64 bytes, Solana off-chain v1 / Anza sRFC 38):**
+
+| Field           | Bytes                                                 |
+| --------------- | ----------------------------------------------------- |
+| Signing domain  | `0xff` followed by ASCII `solana offchain` (16 bytes) |
+| Message version | `0x01`                                                |
+| Signer count    | `0x01`                                                |
+| Signer          | Account's Ed25519 public key (32 bytes)               |
+| Payload         | UTF-8 `"TSPP/derive/v1"` (14 bytes)                   |
 
 From the seed, `prk = HKDF-Extract(SHA-256, no salt, seed)`. The viewing secret is
 `HKDF-Expand(prk, "TSPP/view_key/ed25519/x25519/v1", 32)` with X25519 clamping, and

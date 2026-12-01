@@ -500,6 +500,23 @@ describe('WalletProviderBase', () => {
             expect(call).toHaveBeenCalledTimes(1);
         });
     });
+    it('forwards derivationVersion input to getShieldedPublicKeys', async () => {
+        const output = { shieldedAddress: new Uint8Array(99), viewingPublicKeys: [], derivationVersion: 'v1' as const };
+        const getShieldedPublicKeys = jest.fn().mockResolvedValue(output);
+        Object.assign(fooWalletAdapter, {
+            getShieldedPublicKeys,
+            decryptShielded: jest.fn(),
+            grantShieldedView: jest.fn(),
+        });
+        renderTest({ adapter: fooWalletAdapter });
+        await act(async () => {
+            await fooWalletAdapter.connect();
+        });
+        await expect(
+            ref.current?.getWalletContextState().shielded?.getPublicKeys({ derivationVersion: 'v1' })
+        ).resolves.toEqual(output);
+        expect(getShieldedPublicKeys).toHaveBeenCalledWith({ derivationVersion: 'v1' });
+    });
     describe('when there is no adapter supplied', () => {
         beforeEach(() => {
             renderTest({ adapter: null });

@@ -291,7 +291,10 @@ export function WalletProviderBase({
             'decryptShielded' in adapter &&
             'grantShieldedView' in adapter
                 ? {
-                      getPublicKeys: () => callShieldedKeys('getShieldedPublicKeys', (a) => a.getShieldedPublicKeys()),
+                      getPublicKeys: (input) =>
+                          callShieldedKeys('getShieldedPublicKeys', (a) =>
+                              input === undefined ? a.getShieldedPublicKeys() : a.getShieldedPublicKeys(input)
+                          ),
                       decrypt: (input) => callShieldedKeys('decryptShielded', (a) => a.decryptShielded(input)),
                       grantView: (input) => callShieldedKeys('grantShieldedView', (a) => a.grantShieldedView(input)),
                   }
