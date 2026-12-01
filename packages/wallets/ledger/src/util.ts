@@ -1,6 +1,11 @@
 import type { default as Transport } from '@ledgerhq/hw-transport';
 import { StatusCodes, TransportStatusError } from '@ledgerhq/hw-transport';
-import { isVersionedTransaction, WalletConfigError } from '@solana/wallet-adapter-base';
+import {
+    DEFAULT_SHIELDED_DERIVATION_VERSION,
+    isVersionedTransaction,
+    type ShieldedDerivationVersion,
+    WalletConfigError,
+} from '@solana/wallet-adapter-base';
 import type { Transaction, VersionedTransaction } from '@solana/web3.js';
 import { PublicKey } from '@solana/web3.js';
 import './polyfills/index.js';
@@ -29,6 +34,7 @@ function harden(n: number): number {
     return (n | BIP32_HARDENED_BIT) >>> 0;
 }
 
+const INS_GET_APP_CONFIGURATION = 0x04;
 const INS_GET_PUBKEY = 0x05;
 const INS_SIGN_MESSAGE = 0x06;
 const INS_SIGN_OFFCHAIN = 0x07;
@@ -74,6 +80,74 @@ export function buildTsppDerivationMessage(signerPublicKey: Uint8Array): Buffer 
         len,
         TSPP_DERIVATION_PAYLOAD,
     ]);
+}
+
+export interface LedgerAppConfiguration {
+    readonly blindSigningEnabled: boolean;
+    readonly pubKeyDisplayMode: number;
+    readonly major: number;
+    readonly minor: number;
+    readonly patch: number;
+    readonly version: string;
+}
+
+/**
+ * Returns `true` when the Ledger Solana app supports final Anza sRFC 38
+ * off-chain v1 messages (Solana app `>= 1.16.0`; `1.13.1`–`1.15.x` implemented
+ * an earlier draft with a 2-byte length prefix and reject 64-byte v1 messages).
+ */
+export function supportsOffchainV1(config: Pick<LedgerAppConfiguration, 'major' | 'minor'>): boolean {
+    return config.major > 1 || (config.major === 1 && config.minor >= 16);
+}
+
+/** Query the Ledger Solana app configuration and version (`INS_GET_APP_CONFIGURATION = 0x04`). */
+export async function getAppConfiguration(transport: Transport): Promise<LedgerAppConfiguration> {
+    const bytes = await send(transport, INS_GET_APP_CONFIGURATION, P1_NON_CONFIRM, Buffer.alloc(0));
+    if (bytes.length < 5) {
+        // @ts-ignore -- TransportStatusError is a constructor Function, not a Class
+        throw new TransportStatusError(StatusCodes.INCORRECT_DATA);
+    }
+    const blindSigningEnabled = Boolean(bytes[0]);
+    const pubKeyDisplayMode = bytes[1]!;
+    const major = bytes[2]!;
+    const minor = bytes[3]!;
+    const patch = bytes[4]!;
+    return {
+        blindSigningEnabled,
+        pubKeyDisplayMode,
+        major,
+        minor,
+        patch,
+        version: `${major}.${minor}.${patch}`,
+    };
+}
+
+/**
+ * Build the 64-byte Solana off-chain v1 (Anza sRFC 38) derivation message for `tspp-v1`:
+ * `magic(16) || version=1(1) || signer_count=1(1) || signer(32) || "TSPP/derive/v1"(14)`.
+ * Requires Ledger Solana app `>= 1.16.0`.
+ */
+export function buildTsppDerivationMessageV1(signerPublicKey: Uint8Array): Buffer {
+    if (!(signerPublicKey instanceof Uint8Array) || signerPublicKey.length !== 32) {
+        throw new WalletConfigError('Signer public key must be 32 bytes');
+    }
+    return Buffer.concat([
+        OFFCHAIN_MESSAGE_MAGIC,
+        Buffer.from([0x01]),
+        Buffer.from([0x01]),
+        Buffer.from(signerPublicKey),
+        TSPP_DERIVATION_PAYLOAD,
+    ]);
+}
+
+/** Build the TSPP derivation message for the requested off-chain version (`'v0'` or `'v1'`). */
+export function buildTsppDerivationMessageFor(
+    signerPublicKey: Uint8Array,
+    version: ShieldedDerivationVersion = DEFAULT_SHIELDED_DERIVATION_VERSION
+): Buffer {
+    if (version === 'v0') return buildTsppDerivationMessage(signerPublicKey);
+    if (version === 'v1') return buildTsppDerivationMessageV1(signerPublicKey);
+    throw new WalletConfigError('Shielded derivation version must be "v0" or "v1"');
 }
 
 /** @internal */

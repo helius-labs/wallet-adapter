@@ -2,12 +2,15 @@ import type { default as Transport } from '@ledgerhq/hw-transport';
 import type {
     DecryptShieldedInput,
     DecryptShieldedOutput,
+    GetShieldedPublicKeysInput,
     GetShieldedPublicKeysOutput,
     GrantShieldedViewInput,
     GrantShieldedViewOutput,
     ShieldedDecryptRequest,
+    ShieldedDerivationVersion,
 } from '@solana/wallet-adapter-base';
 import {
+    DEFAULT_SHIELDED_DERIVATION_VERSION,
     SHIELDED_KEYS_PROTOCOL,
     SHIELDED_NULLIFIER_SECRET_LENGTH,
     SHIELDED_VIEW_GRANT_MAX_SECONDS,
@@ -18,7 +21,13 @@ import {
     WalletNotConnectedError,
 } from '@solana/wallet-adapter-base';
 import type { PublicKey } from '@solana/web3.js';
-import { buildTsppDerivationMessage, signOffchainMessage } from './util.js';
+import {
+    buildTsppDerivationMessageFor,
+    getAppConfiguration,
+    type LedgerAppConfiguration,
+    signOffchainMessage,
+    supportsOffchainV1,
+} from './util.js';
 
 const SHIELDED_ADDRESS_LENGTH = 99;
 const VIEWING_PUBLIC_KEY_LENGTH = 33;
@@ -64,12 +73,13 @@ export interface LedgerShieldedConfig {
     readonly clock?: () => number;
     /**
      * Derive the session key set from the Ledger's 64-byte RFC 8032 signature over
-     * `buildTsppDerivationMessage(publicKey.toBytes())`. The adapter wipes
-     * `derivationSeed` immediately after this callback settles.
+     * `buildTsppDerivationMessageFor(publicKey.toBytes(), derivationVersion)`. The adapter
+     * wipes `derivationSeed` immediately after this callback settles.
      */
     readonly deriveKeys: (input: {
         readonly publicKey: PublicKey;
         readonly derivationSeed: Uint8Array;
+        readonly derivationVersion: ShieldedDerivationVersion;
     }) => LedgerShieldedKeySet | Promise<LedgerShieldedKeySet>;
     /**
      * Optional approval prompt for `grantShieldedView`. Return `false` or throw
@@ -164,13 +174,25 @@ function validateKeySet(keys: LedgerShieldedKeySet): void {
     }
 }
 
+function resolveDerivationVersion(version?: ShieldedDerivationVersion): ShieldedDerivationVersion {
+    const resolved = version ?? DEFAULT_SHIELDED_DERIVATION_VERSION;
+    if (resolved !== 'v0' && resolved !== 'v1') {
+        throw new WalletConfigError('Shielded derivation version must be "v0" or "v1"');
+    }
+    return resolved;
+}
+
+function sessionKey(account: string, version: ShieldedDerivationVersion): string {
+    return `${account}:${version}`;
+}
+
 /** @internal */
 export class LedgerShieldedSession {
     private readonly _config: LedgerShieldedConfig;
     private readonly _grants = new ShieldedViewGrantStore();
-    private _keys: LedgerShieldedKeySet | null = null;
-    private _keysAccount: string | null = null;
-    private _deriving: Promise<LedgerShieldedKeySet> | null = null;
+    private readonly _keys = new Map<string, LedgerShieldedKeySet>();
+    private readonly _deriving = new Map<string, Promise<LedgerShieldedKeySet>>();
+    private _appConfig: LedgerAppConfiguration | null = null;
     private _epoch = 0;
 
     constructor(config: LedgerShieldedConfig) {
@@ -215,23 +237,51 @@ export class LedgerShieldedSession {
         }
     }
 
-    private async _ensureKeys(getConnection: () => SessionConnection | null): Promise<LedgerShieldedKeySet> {
+    private async _ensureAppSupportsV1(conn: SessionConnection, epoch: number): Promise<void> {
+        let appConfig = this._appConfig;
+        if (!appConfig) {
+            try {
+                appConfig = await getAppConfiguration(conn.transport);
+            } catch {
+                throw new WalletShieldedKeysError();
+            }
+            if (this._epoch === epoch) {
+                this._appConfig = appConfig;
+            }
+        }
+        if (!supportsOffchainV1(appConfig)) {
+            throw new WalletShieldedKeysError('Ledger Solana app >= 1.16.0 is required for v1 shielded derivation');
+        }
+    }
+
+    private async _ensureKeys(
+        getConnection: () => SessionConnection | null,
+        version: ShieldedDerivationVersion
+    ): Promise<LedgerShieldedKeySet> {
         const conn = getConnection();
         if (!conn) throw new WalletNotConnectedError();
         const account = conn.publicKey.toBase58();
         const epoch = this._epoch;
+        const cacheKey = sessionKey(account, version);
 
-        if (this._keys && this._keysAccount === account) {
-            return this._keys;
+        const cached = this._keys.get(cacheKey);
+        if (cached) {
+            return cached;
         }
-        if (this._deriving) {
-            const keys = await this._deriving;
+        const inflight = this._deriving.get(cacheKey);
+        if (inflight) {
+            const keys = await inflight;
             this._assertStillConnected(getConnection, account, epoch);
             return keys;
         }
 
         const derivePromise = (async () => {
-            const message = buildTsppDerivationMessage(conn.publicKey.toBytes());
+            if (version === 'v1') {
+                await this._ensureAppSupportsV1(conn, epoch);
+                this._assertStillConnected(getConnection, account, epoch);
+            }
+
+            const message = buildTsppDerivationMessageFor(conn.publicKey.toBytes(), version);
             let signature: Buffer;
             try {
                 signature = await signOffchainMessage(conn.transport, message, conn.derivationPath);
@@ -250,6 +300,7 @@ export class LedgerShieldedSession {
                 derived = await this._config.deriveKeys({
                     publicKey: conn.publicKey,
                     derivationSeed,
+                    derivationVersion: version,
                 });
             } catch {
                 throw new WalletShieldedKeysError();
@@ -270,33 +321,37 @@ export class LedgerShieldedSession {
                 throw this._epoch !== epoch ? new WalletNotConnectedError() : new WalletAccountError();
             }
 
-            this._keys = derived;
-            this._keysAccount = account;
+            this._keys.set(cacheKey, derived);
             return derived;
         })();
 
-        this._deriving = derivePromise;
+        this._deriving.set(cacheKey, derivePromise);
         try {
             return await derivePromise;
         } finally {
-            if (this._deriving === derivePromise) {
-                this._deriving = null;
+            if (this._deriving.get(cacheKey) === derivePromise) {
+                this._deriving.delete(cacheKey);
             }
         }
     }
 
-    async getPublicKeys(getConnection: () => SessionConnection | null): Promise<GetShieldedPublicKeysOutput> {
+    async getPublicKeys(
+        getConnection: () => SessionConnection | null,
+        input?: GetShieldedPublicKeysInput
+    ): Promise<GetShieldedPublicKeysOutput> {
         const conn = getConnection();
         if (!conn) throw new WalletNotConnectedError();
+        const version = resolveDerivationVersion(input?.derivationVersion);
         const account = conn.publicKey.toBase58();
         const epoch = this._epoch;
 
-        const keys = await this._ensureKeys(getConnection);
+        const keys = await this._ensureKeys(getConnection, version);
         this._assertStillConnected(getConnection, account, epoch);
 
         return {
             shieldedAddress: copyBytes(keys.shieldedAddress),
             viewingPublicKeys: keys.viewingPublicKeys.map(copyBytes),
+            derivationVersion: version,
         };
     }
 
@@ -306,18 +361,19 @@ export class LedgerShieldedSession {
     ): Promise<GrantShieldedViewOutput> {
         const conn = getConnection();
         if (!conn) throw new WalletNotConnectedError();
+        const version = resolveDerivationVersion(input?.derivationVersion);
         const account = conn.publicKey.toBase58();
         const epoch = this._epoch;
         const origin = this._origin();
         const clampedSeconds = validateGrantDuration(input);
 
         const now = this._now();
-        const existing = this._grants.get(origin, account, SHIELDED_KEYS_PROTOCOL, now);
+        const existing = this._grants.get(origin, account, SHIELDED_KEYS_PROTOCOL, now, version);
         if (existing) {
             return { expiresAt: existing.expiresAt };
         }
 
-        await this._ensureKeys(getConnection);
+        await this._ensureKeys(getConnection, version);
         this._assertStillConnected(getConnection, account, epoch);
 
         const approvalNow = this._now();
@@ -344,6 +400,7 @@ export class LedgerShieldedSession {
             origin,
             account,
             protocol: SHIELDED_KEYS_PROTOCOL,
+            derivationVersion: version,
             durationSeconds: clampedSeconds,
             now: this._now(),
         });
@@ -356,16 +413,17 @@ export class LedgerShieldedSession {
     ): Promise<DecryptShieldedOutput> {
         const conn = getConnection();
         if (!conn) throw new WalletNotConnectedError();
+        const version = resolveDerivationVersion(input?.derivationVersion);
         validateDecryptInput(input);
 
         const account = conn.publicKey.toBase58();
         const epoch = this._epoch;
         const origin = this._origin();
 
-        const keys = await this._ensureKeys(getConnection);
+        const keys = await this._ensureKeys(getConnection, version);
         this._assertStillConnected(getConnection, account, epoch);
 
-        const liveGrant = this._grants.get(origin, account, SHIELDED_KEYS_PROTOCOL, this._now());
+        const liveGrant = this._grants.get(origin, account, SHIELDED_KEYS_PROTOCOL, this._now(), version);
         if (!liveGrant && this._config.approveDecrypt) {
             let approved: boolean;
             try {
@@ -430,14 +488,16 @@ export class LedgerShieldedSession {
 
     clear(account?: string): void {
         this._epoch += 1;
+        this._appConfig = null;
         if (account) {
             this._grants.revokeAccount(account);
         } else {
             this._grants.clear();
         }
-        this._keys?.destroy();
-        this._keys = null;
-        this._keysAccount = null;
-        this._deriving = null;
+        for (const keys of this._keys.values()) {
+            keys.destroy();
+        }
+        this._keys.clear();
+        this._deriving.clear();
     }
 }

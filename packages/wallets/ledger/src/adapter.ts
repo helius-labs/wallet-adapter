@@ -3,6 +3,7 @@ import type { default as TransportWebHID } from '@ledgerhq/hw-transport-webhid';
 import type {
     DecryptShieldedInput,
     DecryptShieldedOutput,
+    GetShieldedPublicKeysInput,
     GetShieldedPublicKeysOutput,
     GrantShieldedViewInput,
     GrantShieldedViewOutput,
@@ -54,7 +55,7 @@ export class LedgerWalletAdapter extends BaseSignerWalletAdapter {
     private _publicKey: PublicKey | null;
     private _readyState: WalletReadyState;
 
-    declare getShieldedPublicKeys?: () => Promise<GetShieldedPublicKeysOutput>;
+    declare getShieldedPublicKeys?: (input?: GetShieldedPublicKeysInput) => Promise<GetShieldedPublicKeysOutput>;
     declare decryptShielded?: (input: DecryptShieldedInput) => Promise<DecryptShieldedOutput>;
     declare grantShieldedView?: (input: GrantShieldedViewInput) => Promise<GrantShieldedViewOutput>;
 
@@ -86,9 +87,9 @@ export class LedgerWalletAdapter extends BaseSignerWalletAdapter {
                       }
                     : null;
 
-            this.getShieldedPublicKeys = async () => {
+            this.getShieldedPublicKeys = async (input) => {
                 try {
-                    return await session.getPublicKeys(getConnection);
+                    return await session.getPublicKeys(getConnection, input);
                 } catch (error: any) {
                     this.emit('error', error);
                     throw error;

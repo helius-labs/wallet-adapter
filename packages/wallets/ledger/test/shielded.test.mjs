@@ -11,8 +11,12 @@ import {
     LedgerWalletAdapter,
     WalletShieldedKeysError,
     buildTsppDerivationMessage,
+    buildTsppDerivationMessageFor,
+    buildTsppDerivationMessageV1,
+    getAppConfiguration,
     getDerivationPath,
     signOffchainMessage,
+    supportsOffchainV1,
 } from '../lib/esm/index.js';
 
 const GOLDEN_DERIVATION_HEX_07 =
@@ -25,13 +29,27 @@ const GOLDEN_DERIVATION_HEX_07 =
     '0e00' +
     '545350502f6465726976652f7631';
 
+const GOLDEN_DERIVATION_V1_HEX_07 =
+    'ff736f6c616e61206f6666636861696e' +
+    '01' +
+    '01' +
+    '07'.repeat(32) +
+    '545350502f6465726976652f7631';
+
 const SW_OK = Buffer.from([0x90, 0x00]);
 
 class MockLedgerTransport extends EventEmitter {
-    constructor({ pubkeyBytes = Buffer.alloc(32, 0x07), signatureBytes = Buffer.alloc(64, 0xab) } = {}) {
+    constructor({
+        pubkeyBytes = Buffer.alloc(32, 0x07),
+        signatureBytes = Buffer.alloc(64, 0xab),
+        signatureByVersion = null,
+        appVersion = [1, 17, 1],
+    } = {}) {
         super();
         this.pubkeyBytes = pubkeyBytes;
         this.signatureBytes = signatureBytes;
+        this.signatureByVersion = signatureByVersion;
+        this.appVersion = appVersion;
         this.calls = [];
         this.closed = false;
     }
@@ -39,10 +57,21 @@ class MockLedgerTransport extends EventEmitter {
     async send(cla, ins, p1, p2, data = Buffer.alloc(0)) {
         this.calls.push({ cla, ins, p1, p2, data: Buffer.from(data) });
         if (cla !== 0xe0) throw new Error(`unexpected CLA: 0x${cla.toString(16)}`);
+        if (ins === 0x04) {
+            const [major, minor, patch] = this.appVersion;
+            return Buffer.concat([Buffer.from([0x00, 0x00, major, minor, patch]), SW_OK]);
+        }
         if (ins === 0x05) {
             return Buffer.concat([this.pubkeyBytes, SW_OK]);
         }
         if (ins === 0x07) {
+            if (this.signatureByVersion) {
+                // Path prefix is 1 + 1 + 4*4 = 18 bytes for 44'/501'/0'/0', followed by 16-byte magic + 1-byte version
+                const pathLen = 1 + 1 + data[1] * 4;
+                const msgVersion = data[pathLen + 16];
+                const sig = msgVersion === 1 ? this.signatureByVersion.v1 : this.signatureByVersion.v0;
+                return Buffer.concat([sig, SW_OK]);
+            }
             return Buffer.concat([this.signatureBytes, SW_OK]);
         }
         throw new Error(`unexpected INS: 0x${ins.toString(16)}`);
@@ -338,5 +367,127 @@ describe('@solana/wallet-adapter-ledger shielded keys', () => {
             }
         );
         await adapter.disconnect();
+    });
+
+    it('builds the 64-byte off-chain v1 golden vector and checks app version >= 1.16.0', async () => {
+        const signer = new Uint8Array(32).fill(0x07);
+        const msgV1 = buildTsppDerivationMessageV1(signer);
+        assert.equal(msgV1.length, 64);
+        assert.equal(msgV1.toString('hex'), GOLDEN_DERIVATION_V1_HEX_07);
+        assert.deepEqual(buildTsppDerivationMessageFor(signer, 'v1'), msgV1);
+        assert.deepEqual(buildTsppDerivationMessageFor(signer, 'v0'), buildTsppDerivationMessage(signer));
+        assert.throws(() => buildTsppDerivationMessageV1(new Uint8Array(31)), WalletConfigError);
+        assert.throws(() => buildTsppDerivationMessageFor(signer, 'v2'), WalletConfigError);
+
+        assert.equal(supportsOffchainV1({ major: 1, minor: 12 }), false);
+        assert.equal(supportsOffchainV1({ major: 1, minor: 14 }), false);
+        assert.equal(supportsOffchainV1({ major: 1, minor: 15 }), false);
+        assert.equal(supportsOffchainV1({ major: 1, minor: 16 }), true);
+        assert.equal(supportsOffchainV1({ major: 1, minor: 17 }), true);
+        assert.equal(supportsOffchainV1({ major: 2, minor: 0 }), true);
+
+        const transport = new MockLedgerTransport({ appVersion: [1, 17, 1] });
+        const config = await getAppConfiguration(transport);
+        assert.deepEqual(config, {
+            blindSigningEnabled: false,
+            pubKeyDisplayMode: 0,
+            major: 1,
+            minor: 17,
+            patch: 1,
+            version: '1.17.1',
+        });
+    });
+
+    it('rejects v1 derivation proactively on Ledger Solana app < 1.16.0 without fallback', async () => {
+        const transport = new MockLedgerTransport({ appVersion: [1, 14, 0] });
+        const adapter = new LedgerWalletAdapter({
+            createTransport: async () => transport,
+            shielded: {
+                origin: 'https://app.example',
+                deriveKeys: ({ publicKey }) => makeFakeKeySet({ pubkeyBytes: publicKey.toBytes() }),
+            },
+        });
+        adapter.on('error', () => {});
+        await adapter.connect();
+
+        await assert.rejects(
+            () => adapter.getShieldedPublicKeys({ derivationVersion: 'v1' }),
+            (err) => err instanceof WalletShieldedKeysError && err.message.includes('1.16.0')
+        );
+        assert.equal(
+            transport.calls.filter((c) => c.ins === 0x07).length,
+            0,
+            'must not send INS_SIGN_OFFCHAIN or fall back to v0 when v1 is unsupported'
+        );
+
+        // v0 still works on 1.14.0
+        const v0Keys = await adapter.getShieldedPublicKeys({ derivationVersion: 'v0' });
+        assert.equal(v0Keys.derivationVersion, 'v0');
+        assert.equal(transport.calls.filter((c) => c.ins === 0x07).length, 1);
+
+        await adapter.disconnect();
+    });
+
+    it('derives v1 on Ledger >= 1.16.0 and isolates v0/v1 session keys and view grants', async () => {
+        const transport = new MockLedgerTransport({
+            appVersion: [1, 17, 1],
+            signatureByVersion: {
+                v0: Buffer.alloc(64, 0xa0),
+                v1: Buffer.alloc(64, 0xb1),
+            },
+        });
+        const now = 1_750_000_000_000;
+        const derivedVersions = [];
+        const createdSets = [];
+        let decryptPrompts = 0;
+
+        const adapter = new LedgerWalletAdapter({
+            createTransport: async () => transport,
+            shielded: {
+                origin: 'https://app.example',
+                clock: () => now,
+                deriveKeys: ({ publicKey, derivationSeed, derivationVersion }) => {
+                    derivedVersions.push(derivationVersion);
+                    assert.equal(derivationSeed[0], derivationVersion === 'v1' ? 0xb1 : 0xa0);
+                    const set = makeFakeKeySet({
+                        pubkeyBytes: publicKey.toBytes(),
+                        viewingPubByte: derivationVersion === 'v1' ? 0x51 : 0x40,
+                        nullifierByte: derivationVersion === 'v1' ? 0x81 : 0x70,
+                    });
+                    createdSets.push(set);
+                    return set;
+                },
+                approveDecrypt: () => {
+                    decryptPrompts += 1;
+                    return true;
+                },
+            },
+        });
+        await adapter.connect();
+
+        const k0 = await adapter.getShieldedPublicKeys();
+        const k1 = await adapter.getShieldedPublicKeys({ derivationVersion: 'v1' });
+        assert.equal(k0.derivationVersion, 'v0');
+        assert.equal(k1.derivationVersion, 'v1');
+        assert.equal(k0.viewingPublicKeys[0][1], 0x40);
+        assert.equal(k1.viewingPublicKeys[0][1], 0x51);
+        assert.deepEqual(derivedVersions, ['v0', 'v1']);
+
+        // Grant on v0 must NOT authorize v1 decrypt
+        await adapter.grantShieldedView({ durationSeconds: 60, derivationVersion: 'v0' });
+        const d0 = await adapter.decryptShielded({ requests: [], derivationVersion: 'v0' });
+        assert.equal(decryptPrompts, 0);
+        assert.equal(d0.nullifierSecret[0], 0x70);
+
+        const d1 = await adapter.decryptShielded({ requests: [], derivationVersion: 'v1' });
+        assert.equal(decryptPrompts, 1, 'v0 grant must not cover v1 decrypt');
+        assert.equal(d1.nullifierSecret[0], 0x81);
+
+        await adapter.disconnect();
+        assert.equal(createdSets.length, 2);
+        assert.ok(
+            createdSets.every((s) => s.destroyed),
+            'disconnect must destroy both v0 and v1 session key sets'
+        );
     });
 });

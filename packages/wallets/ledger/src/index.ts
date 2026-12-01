@@ -1,3 +1,12 @@
 export * from './adapter.js';
 export * from './shielded.js';
-export { buildTsppDerivationMessage, getDerivationPath, signOffchainMessage } from './util.js';
+export {
+    buildTsppDerivationMessage,
+    buildTsppDerivationMessageFor,
+    buildTsppDerivationMessageV1,
+    getAppConfiguration,
+    getDerivationPath,
+    signOffchainMessage,
+    supportsOffchainV1,
+    type LedgerAppConfiguration,
+} from './util.js';
