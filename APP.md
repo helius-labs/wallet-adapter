@@ -176,7 +176,7 @@ discarded with the same errors.
 
 For Wallet Standard wallets, the adapter in `@solana/wallet-standard-wallet-adapter-base`
 also checks the requests and the result. A user denial and a wallet failure both
-reject with its `WalletShieldedKeysError`, without the wallet's error message. A
+reject with `WalletShieldedKeysError`, without the wallet's error message. A
 malformed request rejects with `WalletConfigError` before the wallet sees it. An
 SDK-based adapter that implements the methods itself is responsible for the same
 checks.

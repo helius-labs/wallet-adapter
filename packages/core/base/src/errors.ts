@@ -64,6 +64,10 @@ export class WalletSignInError extends WalletError {
     name = 'WalletSignInError';
 }
 
+export class WalletShieldedKeysError extends WalletError {
+    name = 'WalletShieldedKeysError';
+}
+
 export class WalletTimeoutError extends WalletError {
     name = 'WalletTimeoutError';
 }
