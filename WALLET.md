@@ -119,11 +119,11 @@ signature, such as a threshold or MPC signer, must not advertise the feature.
 ### Keys
 
 Sign the derivation message with the account's Ed25519 key. The 64-byte signature
-is the seed. Build the keys from it with the Zolana SDK's
-`LocalShieldedKeys.fromDerivationSeed`, which implements `decrypt` for these
-requests. Prefer it to a separate implementation; the summary below is
-for checking one against the test vector. The app uses the returned nullifier
-secret with the SDK for nullifiers and merge outputs.
+is the seed. Call `await initializePoseidon()` once, then build the keys from the
+seed with the Zolana SDK's `LocalShieldedKeys.fromDerivationSeed`, which implements
+`decrypt` for these requests. Prefer it to a separate implementation; the summary
+below is for checking one against the test vector. The app uses the returned
+nullifier secret with the SDK for nullifiers and merge outputs.
 
 Derivation message bytes
 ([Helius derivation specification](https://www.helius.dev/docs/privacy/integration/wallet)):
