@@ -37,8 +37,8 @@ const MAX_U32 = 0xffff_ffff;
 
 /**
  * Session key material derived from the Ledger's RFC 8032 signature over the
- * TSPP v1 off-chain derivation message (e.g. wrapping `@heliuslabs/spr`'s
- * `LocalShieldedKeys.fromDerivationSeed`).
+ * TSPP off-chain derivation message (`'v0'` or `'v1'`, e.g. wrapping
+ * `@heliuslabs/spr`'s `LocalShieldedKeys.fromDerivationSeed`).
  */
 export interface LedgerShieldedKeySet {
     /** 99-byte shielded address (`signing_pk || nullifier_pk || viewing_pk`). */
@@ -377,6 +377,11 @@ export class LedgerShieldedSession {
         this._assertStillConnected(getConnection, account, epoch);
 
         const approvalNow = this._now();
+        const existingAfterDerive = this._grants.get(origin, account, SHIELDED_KEYS_PROTOCOL, approvalNow, version);
+        if (existingAfterDerive) {
+            return { expiresAt: existingAfterDerive.expiresAt };
+        }
+
         const proposedExpiry = approvalNow + clampedSeconds * 1000;
         if (this._config.approveGrant) {
             let approved: boolean;

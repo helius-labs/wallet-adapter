@@ -84,9 +84,9 @@ The wallet must:
    `tspp-v1`. Callers do not send a protocol. A later protocol can be added as an
    optional field that defaults to `tspp-v1`.
 3. Ask the user to approve each `decrypt` batch, unless a live view grant covers
-   this origin and account. Show the origin, account, and request count,
-   and state that approval reveals private balances, history, and the nullifier
-   secret. Connection approval does not cover this.
+   this origin, account, and derivation version. Show the origin, account, and
+   request count, and state that approval reveals private balances, history, and
+   the nullifier secret. Connection approval does not cover this.
 4. Store a view grant as the only new state. It records the origin, account,
    `SHIELDED_KEYS_PROTOCOL` (`tspp-v1`), `derivationVersion` (`'v0'` or `'v1'`,
    default `'v0'`), and `expiresAt`, and no key material. `ShieldedViewGrantStore`
@@ -185,8 +185,8 @@ the same rules and also do what the Wallet Standard adapter does for them: valid
 request widths before prompting, return fresh byte arrays, check that the nullifier
 secret is 31 bytes, check that the first viewing key matches the one in the shielded
 address, and reject with an error that carries no wallet details. Use
-`ShieldedViewGrantStore` for the grant record. The pinned
-`@solana/wallet-standard-wallet-adapter-base` does not forward `grantView` or the
-nullifier secret yet, so `useWallet().shielded` stays `undefined` for a Wallet
-Standard wallet until that package grows them. React exposes the three adapter
-methods as `shielded.getPublicKeys`, `shielded.decrypt`, and `shielded.grantView`.
+`ShieldedViewGrantStore` for the grant record. For Wallet Standard wallets,
+`useWallet().shielded` stays `undefined` until
+`@solana/wallet-standard-wallet-adapter-base` forwards all three methods. React
+exposes the three adapter methods as `shielded.getPublicKeys`,
+`shielded.decrypt`, and `shielded.grantView`.

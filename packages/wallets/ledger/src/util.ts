@@ -175,7 +175,8 @@ export async function signTransaction(
 
 /**
  * Sign a serialized Solana off-chain message via the Ledger Solana app
- * (`INS_SIGN_OFFCHAIN = 0x07`). Restricted ASCII v0 messages clear-sign
+ * (`INS_SIGN_OFFCHAIN = 0x07`). Restricted ASCII v0 messages clear-sign on all
+ * Solana app versions and 64-byte v1 messages clear-sign on `>= 1.16.0`,
  * without enabling blind signing on the device.
  */
 export async function signOffchainMessage(
