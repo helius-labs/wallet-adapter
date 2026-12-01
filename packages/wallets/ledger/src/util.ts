@@ -1,11 +1,6 @@
 import type { default as Transport } from '@ledgerhq/hw-transport';
 import { StatusCodes, TransportStatusError } from '@ledgerhq/hw-transport';
-import {
-    DEFAULT_SHIELDED_DERIVATION_VERSION,
-    isVersionedTransaction,
-    type ShieldedDerivationVersion,
-    WalletConfigError,
-} from '@solana/wallet-adapter-base';
+import { isVersionedTransaction } from '@solana/wallet-adapter-base';
 import type { Transaction, VersionedTransaction } from '@solana/web3.js';
 import { PublicKey } from '@solana/web3.js';
 import './polyfills/index.js';
@@ -49,39 +44,6 @@ const MAX_PAYLOAD = 255;
 
 const LEDGER_CLA = 0xe0;
 
-const OFFCHAIN_MESSAGE_MAGIC = Buffer.from([
-    0xff, 0x73, 0x6f, 0x6c, 0x61, 0x6e, 0x61, 0x20, 0x6f, 0x66, 0x66, 0x63, 0x68, 0x61, 0x69, 0x6e,
-]);
-const TSPP_DERIVATION_PAYLOAD = Buffer.from('TSPP/derive/v1', 'ascii');
-/** `sha256("TSPP/derive/v1")` */
-const TSPP_APPLICATION_DOMAIN = Buffer.from([
-    0x1d, 0x32, 0xa8, 0x85, 0x33, 0xaf, 0x12, 0xd3, 0x5e, 0x5a, 0xc6, 0xfc, 0xe8, 0x17, 0xa4, 0xcb, 0x81, 0x0b, 0xcc,
-    0x41, 0x15, 0x38, 0x6b, 0x14, 0xa7, 0x8e, 0x8b, 0x2e, 0xf0, 0x9d, 0x86, 0x4c,
-]);
-
-/**
- * Build the 99-byte Solana off-chain v0 derivation message for `tspp-v1`:
- * `magic(16) || version=0(1) || sha256("TSPP/derive/v1")(32) || format=0(1) ||
- * signer_count=1(1) || signer(32) || len_u16_le(2) || "TSPP/derive/v1"(14)`.
- */
-export function buildTsppDerivationMessage(signerPublicKey: Uint8Array): Buffer {
-    if (!(signerPublicKey instanceof Uint8Array) || signerPublicKey.length !== 32) {
-        throw new WalletConfigError('Signer public key must be 32 bytes');
-    }
-    const len = Buffer.alloc(2);
-    len.writeUInt16LE(TSPP_DERIVATION_PAYLOAD.length, 0);
-    return Buffer.concat([
-        OFFCHAIN_MESSAGE_MAGIC,
-        Buffer.from([0x00]),
-        TSPP_APPLICATION_DOMAIN,
-        Buffer.from([0x00]),
-        Buffer.from([0x01]),
-        Buffer.from(signerPublicKey),
-        len,
-        TSPP_DERIVATION_PAYLOAD,
-    ]);
-}
-
 export interface LedgerAppConfiguration {
     readonly blindSigningEnabled: boolean;
     readonly pubKeyDisplayMode: number;
@@ -116,33 +78,6 @@ export async function getAppConfiguration(transport: Transport): Promise<LedgerA
         patch,
         version: `${major}.${minor}.${patch}`,
     };
-}
-
-/**
- * Build the 64-byte Solana off-chain v1 (Anza sRFC 38) derivation message for `tspp-v1`:
- * `magic(16) || version=1(1) || signer_count=1(1) || signer(32) || "TSPP/derive/v1"(14)`.
- */
-export function buildTsppDerivationMessageV1(signerPublicKey: Uint8Array): Buffer {
-    if (!(signerPublicKey instanceof Uint8Array) || signerPublicKey.length !== 32) {
-        throw new WalletConfigError('Signer public key must be 32 bytes');
-    }
-    return Buffer.concat([
-        OFFCHAIN_MESSAGE_MAGIC,
-        Buffer.from([0x01]),
-        Buffer.from([0x01]),
-        Buffer.from(signerPublicKey),
-        TSPP_DERIVATION_PAYLOAD,
-    ]);
-}
-
-/** Build the TSPP derivation message for the requested off-chain version (`'v0'` or `'v1'`). */
-export function buildTsppDerivationMessageFor(
-    signerPublicKey: Uint8Array,
-    version: ShieldedDerivationVersion = DEFAULT_SHIELDED_DERIVATION_VERSION
-): Buffer {
-    if (version === 'v0') return buildTsppDerivationMessage(signerPublicKey);
-    if (version === 'v1') return buildTsppDerivationMessageV1(signerPublicKey);
-    throw new WalletConfigError('Shielded derivation version must be "v0" or "v1"');
 }
 
 /** @internal */

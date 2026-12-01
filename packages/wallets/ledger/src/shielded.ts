@@ -10,6 +10,7 @@ import type {
     ShieldedDerivationVersion,
 } from '@solana/wallet-adapter-base';
 import {
+    buildShieldedDerivationMessage,
     DEFAULT_SHIELDED_DERIVATION_VERSION,
     SHIELDED_KEYS_PROTOCOL,
     SHIELDED_NULLIFIER_SECRET_LENGTH,
@@ -21,13 +22,7 @@ import {
     WalletNotConnectedError,
 } from '@solana/wallet-adapter-base';
 import type { PublicKey } from '@solana/web3.js';
-import {
-    buildTsppDerivationMessageFor,
-    getAppConfiguration,
-    type LedgerAppConfiguration,
-    signOffchainMessage,
-    supportsOffchainV1,
-} from './util.js';
+import { getAppConfiguration, type LedgerAppConfiguration, signOffchainMessage, supportsOffchainV1 } from './util.js';
 
 const SHIELDED_ADDRESS_LENGTH = 99;
 const VIEWING_PUBLIC_KEY_LENGTH = 33;
@@ -72,7 +67,7 @@ export interface LedgerShieldedConfig {
     readonly clock?: () => number;
     /**
      * Derive the session key set from the Ledger's 64-byte RFC 8032 signature over
-     * `buildTsppDerivationMessageFor(publicKey.toBytes(), derivationVersion)`. The adapter
+     * `buildShieldedDerivationMessage(publicKey.toBytes(), derivationVersion)`. The adapter
      * wipes `derivationSeed` immediately after this callback settles.
      */
     readonly deriveKeys: (input: {
@@ -280,7 +275,7 @@ export class LedgerShieldedSession {
                 this._assertStillConnected(getConnection, account, epoch);
             }
 
-            const message = buildTsppDerivationMessageFor(conn.publicKey.toBytes(), version);
+            const message = buildShieldedDerivationMessage(conn.publicKey.toBytes(), version);
             let signature: Buffer;
             try {
                 signature = await signOffchainMessage(conn.transport, message, conn.derivationPath);

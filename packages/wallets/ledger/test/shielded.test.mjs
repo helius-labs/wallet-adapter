@@ -6,13 +6,11 @@ import {
     SHIELDED_VIEW_GRANT_MAX_SECONDS,
     WalletConfigError,
     WalletNotConnectedError,
+    buildShieldedDerivationMessage,
 } from '@solana/wallet-adapter-base';
 import {
     LedgerWalletAdapter,
     WalletShieldedKeysError,
-    buildTsppDerivationMessage,
-    buildTsppDerivationMessageFor,
-    buildTsppDerivationMessageV1,
     getAppConfiguration,
     getDerivationPath,
     signOffchainMessage,
@@ -119,18 +117,11 @@ function makeFakeKeySet({ pubkeyBytes, viewingPubByte = 0x42, nullifierByte = 0x
 }
 
 describe('@solana/wallet-adapter-ledger shielded keys', () => {
-    it('builds the exact 99-byte TSPP v1 off-chain derivation message golden vector', () => {
-        const msg = buildTsppDerivationMessage(new Uint8Array(32).fill(0x07));
-        assert.equal(msg.length, 99);
-        assert.equal(msg.toString('hex'), GOLDEN_DERIVATION_HEX_07);
-
-        assert.throws(() => buildTsppDerivationMessage(new Uint8Array(31)), WalletConfigError);
-    });
-
     it('sends INS_SIGN_OFFCHAIN (0xe0 0x07) with single-signer BIP32 prefix', async () => {
         const transport = new MockLedgerTransport();
         const path = getDerivationPath(0, 0);
-        const msg = buildTsppDerivationMessage(new Uint8Array(32).fill(0x07));
+        const msg = buildShieldedDerivationMessage(new Uint8Array(32).fill(0x07), 'v0');
+        assert.equal(Buffer.from(msg).toString('hex'), GOLDEN_DERIVATION_HEX_07);
         const sig = await signOffchainMessage(transport, msg, path);
 
         assert.equal(sig.length, 64);
@@ -140,7 +131,7 @@ describe('@solana/wallet-adapter-ledger shielded keys', () => {
         assert.equal(call.ins, 0x07);
         assert.equal(call.p1, 0x01);
         assert.equal(call.p2, 0x00);
-        assert.deepEqual(call.data, Buffer.concat([Buffer.from([1]), path, msg]));
+        assert.deepEqual(call.data, Buffer.concat([Buffer.from([1]), path, Buffer.from(msg)]));
     });
 
     it('does not advertise shielded methods unless shielded config is provided', () => {
@@ -369,15 +360,11 @@ describe('@solana/wallet-adapter-ledger shielded keys', () => {
         await adapter.disconnect();
     });
 
-    it('builds the 64-byte off-chain v1 golden vector and checks app version >= 1.16.0', async () => {
+    it('checks app configuration (INS 0x04) and off-chain v1 support (>= 1.16.0)', async () => {
         const signer = new Uint8Array(32).fill(0x07);
-        const msgV1 = buildTsppDerivationMessageV1(signer);
+        const msgV1 = buildShieldedDerivationMessage(signer, 'v1');
         assert.equal(msgV1.length, 64);
-        assert.equal(msgV1.toString('hex'), GOLDEN_DERIVATION_V1_HEX_07);
-        assert.deepEqual(buildTsppDerivationMessageFor(signer, 'v1'), msgV1);
-        assert.deepEqual(buildTsppDerivationMessageFor(signer, 'v0'), buildTsppDerivationMessage(signer));
-        assert.throws(() => buildTsppDerivationMessageV1(new Uint8Array(31)), WalletConfigError);
-        assert.throws(() => buildTsppDerivationMessageFor(signer, 'v2'), WalletConfigError);
+        assert.equal(Buffer.from(msgV1).toString('hex'), GOLDEN_DERIVATION_V1_HEX_07);
 
         assert.equal(supportsOffchainV1({ major: 1, minor: 12 }), false);
         assert.equal(supportsOffchainV1({ major: 1, minor: 14 }), false);

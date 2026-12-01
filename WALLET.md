@@ -125,8 +125,8 @@ seed with the Zolana SDK's `LocalShieldedKeys.fromDerivationSeed`, which impleme
 below is for checking one against the test vector. The app uses the returned
 nullifier secret with the SDK for nullifiers and merge outputs.
 
-Derivation message bytes
-([Helius derivation specification](https://www.helius.dev/docs/privacy/integration/wallet)):
+Derivation message bytes (`buildShieldedDerivationMessage` in `@solana/wallet-adapter-base`;
+[Helius derivation specification](https://www.helius.dev/docs/privacy/integration/wallet)):
 
 **`derivationVersion: 'v0'` (default, 99 bytes, Solana off-chain v0):**
 

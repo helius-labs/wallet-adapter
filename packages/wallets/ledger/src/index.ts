@@ -1,9 +1,6 @@
 export * from './adapter.js';
 export * from './shielded.js';
 export {
-    buildTsppDerivationMessage,
-    buildTsppDerivationMessageFor,
-    buildTsppDerivationMessageV1,
     getAppConfiguration,
     getDerivationPath,
     signOffchainMessage,

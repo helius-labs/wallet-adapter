@@ -1,4 +1,5 @@
 import {
+    buildShieldedDerivationMessage,
     SHIELDED_VIEW_GRANT_MAX_SECONDS,
     ShieldedViewGrantStore,
     WalletConfigError,
@@ -87,5 +88,38 @@ describe('ShieldedViewGrantStore', () => {
                 now,
             })
         ).toThrow(WalletConfigError);
+    });
+});
+
+describe('buildShieldedDerivationMessage', () => {
+    const GOLDEN_V0_HEX_07 =
+        'ff736f6c616e61206f6666636861696e' +
+        '00' +
+        '1d32a88533af12d35e5ac6fce817a4cb810bcc4115386b14a78e8b2ef09d864c' +
+        '00' +
+        '01' +
+        '07'.repeat(32) +
+        '0e00' +
+        '545350502f6465726976652f7631';
+
+    const GOLDEN_V1_HEX_07 =
+        'ff736f6c616e61206f6666636861696e' + '01' + '01' + '07'.repeat(32) + '545350502f6465726976652f7631';
+
+    it('builds the 99-byte v0 and 64-byte v1 golden vectors', () => {
+        const signer = new Uint8Array(32).fill(0x07);
+        const v0Default = buildShieldedDerivationMessage(signer);
+        const v0 = buildShieldedDerivationMessage(signer, 'v0');
+        const v1 = buildShieldedDerivationMessage(signer, 'v1');
+
+        expect(v0Default.length).toBe(99);
+        expect(Buffer.from(v0Default).toString('hex')).toBe(GOLDEN_V0_HEX_07);
+        expect(v0).toEqual(v0Default);
+        expect(v1.length).toBe(64);
+        expect(Buffer.from(v1).toString('hex')).toBe(GOLDEN_V1_HEX_07);
+    });
+
+    it('rejects invalid signer length or derivation version', () => {
+        expect(() => buildShieldedDerivationMessage(new Uint8Array(31))).toThrow(WalletConfigError);
+        expect(() => buildShieldedDerivationMessage(new Uint8Array(32), 'v2' as 'v0')).toThrow(WalletConfigError);
     });
 });
