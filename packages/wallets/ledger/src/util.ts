@@ -91,11 +91,7 @@ export interface LedgerAppConfiguration {
     readonly version: string;
 }
 
-/**
- * Returns `true` when the Ledger Solana app supports final Anza sRFC 38
- * off-chain v1 messages (Solana app `>= 1.16.0`; `1.13.1`–`1.15.x` implemented
- * an earlier draft with a 2-byte length prefix and reject 64-byte v1 messages).
- */
+/** Returns `true` when the Ledger Solana app supports final Anza sRFC 38 off-chain v1 messages (`>= 1.16.0`). */
 export function supportsOffchainV1(config: Pick<LedgerAppConfiguration, 'major' | 'minor'>): boolean {
     return config.major > 1 || (config.major === 1 && config.minor >= 16);
 }
@@ -125,7 +121,6 @@ export async function getAppConfiguration(transport: Transport): Promise<LedgerA
 /**
  * Build the 64-byte Solana off-chain v1 (Anza sRFC 38) derivation message for `tspp-v1`:
  * `magic(16) || version=1(1) || signer_count=1(1) || signer(32) || "TSPP/derive/v1"(14)`.
- * Requires Ledger Solana app `>= 1.16.0`.
  */
 export function buildTsppDerivationMessageV1(signerPublicKey: Uint8Array): Buffer {
     if (!(signerPublicKey instanceof Uint8Array) || signerPublicKey.length !== 32) {
@@ -173,12 +168,7 @@ export async function signTransaction(
     return await send(transport, INS_SIGN_MESSAGE, P1_CONFIRM, data);
 }
 
-/**
- * Sign a serialized Solana off-chain message via the Ledger Solana app
- * (`INS_SIGN_OFFCHAIN = 0x07`). Restricted ASCII v0 messages clear-sign on all
- * Solana app versions and 64-byte v1 messages clear-sign on `>= 1.16.0`,
- * without enabling blind signing on the device.
- */
+/** Sign a serialized Solana off-chain message via the Ledger Solana app (`INS_SIGN_OFFCHAIN = 0x07`). */
 export async function signOffchainMessage(
     transport: Transport,
     message: Uint8Array,

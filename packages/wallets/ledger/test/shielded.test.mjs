@@ -412,7 +412,7 @@ describe('@solana/wallet-adapter-ledger shielded keys', () => {
 
         await assert.rejects(
             () => adapter.getShieldedPublicKeys({ derivationVersion: 'v1' }),
-            (err) => err instanceof WalletShieldedKeysError && err.message.includes('1.16.0')
+            WalletShieldedKeysError
         );
         assert.equal(
             transport.calls.filter((c) => c.ins === 0x07).length,

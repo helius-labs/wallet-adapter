@@ -37,8 +37,7 @@ const MAX_U32 = 0xffff_ffff;
 
 /**
  * Session key material derived from the Ledger's RFC 8032 signature over the
- * TSPP off-chain derivation message (`'v0'` or `'v1'`, e.g. wrapping
- * `@heliuslabs/spr`'s `LocalShieldedKeys.fromDerivationSeed`).
+ * TSPP off-chain derivation message (`'v0'` or `'v1'`).
  */
 export interface LedgerShieldedKeySet {
     /** 99-byte shielded address (`signing_pk || nullifier_pk || viewing_pk`). */
@@ -250,7 +249,7 @@ export class LedgerShieldedSession {
             }
         }
         if (!supportsOffchainV1(appConfig)) {
-            throw new WalletShieldedKeysError('Ledger Solana app >= 1.16.0 is required for v1 shielded derivation');
+            throw new WalletShieldedKeysError('Unsupported shielded derivation version');
         }
     }
 
