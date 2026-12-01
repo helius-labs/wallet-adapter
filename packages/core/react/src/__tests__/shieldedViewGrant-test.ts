@@ -59,4 +59,33 @@ describe('ShieldedViewGrantStore', () => {
             WalletConfigError
         );
     });
+
+    it('isolates grants by derivationVersion and defaults to v0', () => {
+        const g0 = store.grant({ origin, account, protocol, durationSeconds: 60, now });
+        expect(g0.derivationVersion).toBe('v0');
+        expect(store.get(origin, account, protocol, now, 'v0')).toBe(g0);
+        expect(store.get(origin, account, protocol, now, 'v1')).toBeNull();
+
+        const g1 = store.grant({ origin, account, protocol, derivationVersion: 'v1', durationSeconds: 120, now });
+        expect(g1.derivationVersion).toBe('v1');
+        expect(store.get(origin, account, protocol, now, 'v1')).toBe(g1);
+        expect(store.get(origin, account, protocol, now, 'v0')).toBe(g0);
+
+        store.revokeAccount(account);
+        expect(store.get(origin, account, protocol, now, 'v0')).toBeNull();
+        expect(store.get(origin, account, protocol, now, 'v1')).toBeNull();
+    });
+
+    it('rejects an invalid derivationVersion', () => {
+        expect(() =>
+            store.grant({
+                origin,
+                account,
+                protocol,
+                derivationVersion: 'v2' as 'v0',
+                durationSeconds: 60,
+                now,
+            })
+        ).toThrow(WalletConfigError);
+    });
 });
