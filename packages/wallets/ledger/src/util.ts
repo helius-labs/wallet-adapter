@@ -29,8 +29,10 @@ function harden(n: number): number {
     return (n | BIP32_HARDENED_BIT) >>> 0;
 }
 
+const INS_GET_APP_CONFIGURATION = 0x04;
 const INS_GET_PUBKEY = 0x05;
 const INS_SIGN_MESSAGE = 0x06;
+const INS_SIGN_OFFCHAIN = 0x07;
 
 const P1_NON_CONFIRM = 0x00;
 const P1_CONFIRM = 0x01;
@@ -41,6 +43,42 @@ const P2_MORE = 0x02;
 const MAX_PAYLOAD = 255;
 
 const LEDGER_CLA = 0xe0;
+
+export interface LedgerAppConfiguration {
+    readonly blindSigningEnabled: boolean;
+    readonly pubKeyDisplayMode: number;
+    readonly major: number;
+    readonly minor: number;
+    readonly patch: number;
+    readonly version: string;
+}
+
+/** Returns `true` when the Ledger Solana app supports final Anza sRFC 38 off-chain v1 messages (`>= 1.16.0`). */
+export function supportsOffchainV1(config: Pick<LedgerAppConfiguration, 'major' | 'minor'>): boolean {
+    return config.major > 1 || (config.major === 1 && config.minor >= 16);
+}
+
+/** Query the Ledger Solana app configuration and version (`INS_GET_APP_CONFIGURATION = 0x04`). */
+export async function getAppConfiguration(transport: Transport): Promise<LedgerAppConfiguration> {
+    const bytes = await send(transport, INS_GET_APP_CONFIGURATION, P1_NON_CONFIRM, Buffer.alloc(0));
+    if (bytes.length < 5) {
+        // @ts-ignore -- TransportStatusError is a constructor Function, not a Class
+        throw new TransportStatusError(StatusCodes.INCORRECT_DATA);
+    }
+    const blindSigningEnabled = Boolean(bytes[0]);
+    const pubKeyDisplayMode = bytes[1]!;
+    const major = bytes[2]!;
+    const minor = bytes[3]!;
+    const patch = bytes[4]!;
+    return {
+        blindSigningEnabled,
+        pubKeyDisplayMode,
+        major,
+        minor,
+        patch,
+        version: `${major}.${minor}.${patch}`,
+    };
+}
 
 /** @internal */
 export async function getPublicKey(transport: Transport, derivationPath: Buffer): Promise<PublicKey> {
@@ -63,6 +101,19 @@ export async function signTransaction(
     const data = Buffer.concat([paths, derivationPath, message]);
 
     return await send(transport, INS_SIGN_MESSAGE, P1_CONFIRM, data);
+}
+
+/** Sign a serialized Solana off-chain message via the Ledger Solana app (`INS_SIGN_OFFCHAIN = 0x07`). */
+export async function signOffchainMessage(
+    transport: Transport,
+    message: Uint8Array,
+    derivationPath: Buffer
+): Promise<Buffer> {
+    const paths = Buffer.alloc(1);
+    paths.writeUInt8(1, 0);
+    const data = Buffer.concat([paths, derivationPath, Buffer.from(message)]);
+
+    return await send(transport, INS_SIGN_OFFCHAIN, P1_CONFIRM, data);
 }
 
 async function send(transport: Transport, instruction: number, p1: number, data: Buffer): Promise<Buffer> {

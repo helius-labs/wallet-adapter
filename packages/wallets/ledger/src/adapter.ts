@@ -6,19 +6,30 @@ import {
     WalletConnectionError,
     WalletDisconnectedError,
     WalletDisconnectionError,
+    WalletError,
     WalletLoadError,
     WalletNotConnectedError,
     WalletNotReadyError,
     WalletPublicKeyError,
     WalletReadyState,
+    WalletSignMessageError,
     WalletSignTransactionError,
 } from '@solana/wallet-adapter-base';
 import type { PublicKey, Transaction, TransactionVersion, VersionedTransaction } from '@solana/web3.js';
 import './polyfills/index.js';
-import { getDerivationPath, getPublicKey, signTransaction } from './util.js';
+import {
+    getAppConfiguration,
+    getDerivationPath,
+    getPublicKey,
+    type LedgerAppConfiguration,
+    signOffchainMessage,
+    signTransaction,
+} from './util.js';
 
 export interface LedgerWalletAdapterConfig {
     derivationPath?: Buffer;
+    /** Optional HID/BLE transport factory; defaults to `@ledgerhq/hw-transport-webhid` in browsers. */
+    createTransport?: () => Promise<Transport>;
 }
 
 export const LedgerWalletName = 'Ledger' as WalletName<'Ledger'>;
@@ -31,23 +42,27 @@ export class LedgerWalletAdapter extends BaseSignerWalletAdapter {
     supportedTransactionVersions: ReadonlySet<TransactionVersion> = new Set(['legacy', 0]);
 
     private _derivationPath: Buffer;
+    private _createTransport?: () => Promise<Transport>;
     private _connecting: boolean;
     private _transport: Transport | null;
     private _publicKey: PublicKey | null;
-    private _readyState: WalletReadyState =
-        typeof window === 'undefined' ||
-        typeof document === 'undefined' ||
-        typeof navigator === 'undefined' ||
-        !navigator.hid
-            ? WalletReadyState.Unsupported
-            : WalletReadyState.Loadable;
+    private _readyState: WalletReadyState;
 
     constructor(config: LedgerWalletAdapterConfig = {}) {
         super();
         this._derivationPath = config.derivationPath || getDerivationPath(0, 0);
+        this._createTransport = config.createTransport;
         this._connecting = false;
         this._transport = null;
         this._publicKey = null;
+        this._readyState =
+            config.createTransport ||
+            (typeof window !== 'undefined' &&
+                typeof document !== 'undefined' &&
+                typeof navigator !== 'undefined' &&
+                Boolean(navigator.hid))
+                ? WalletReadyState.Loadable
+                : WalletReadyState.Unsupported;
     }
 
     get publicKey() {
@@ -69,18 +84,26 @@ export class LedgerWalletAdapter extends BaseSignerWalletAdapter {
 
             this._connecting = true;
 
-            let TransportWebHIDClass: typeof TransportWebHID;
-            try {
-                TransportWebHIDClass = (await import('@ledgerhq/hw-transport-webhid')).default;
-            } catch (error: any) {
-                throw new WalletLoadError(error?.message, error);
-            }
-
             let transport: Transport;
-            try {
-                transport = await TransportWebHIDClass.create();
-            } catch (error: any) {
-                throw new WalletConnectionError(error?.message, error);
+            if (this._createTransport) {
+                try {
+                    transport = await this._createTransport();
+                } catch (error: any) {
+                    throw new WalletConnectionError(error?.message, error);
+                }
+            } else {
+                let TransportWebHIDClass: typeof TransportWebHID;
+                try {
+                    TransportWebHIDClass = (await import('@ledgerhq/hw-transport-webhid')).default;
+                } catch (error: any) {
+                    throw new WalletLoadError(error?.message, error);
+                }
+
+                try {
+                    transport = await TransportWebHIDClass.create();
+                } catch (error: any) {
+                    throw new WalletConnectionError(error?.message, error);
+                }
             }
 
             let publicKey: PublicKey;
@@ -136,6 +159,40 @@ export class LedgerWalletAdapter extends BaseSignerWalletAdapter {
             }
 
             return transaction;
+        } catch (error: any) {
+            this.emit('error', error);
+            throw error;
+        }
+    }
+
+    async getAppConfiguration(): Promise<LedgerAppConfiguration> {
+        try {
+            const transport = this._transport;
+            if (!transport) throw new WalletNotConnectedError();
+
+            try {
+                return await getAppConfiguration(transport);
+            } catch (error: any) {
+                throw new WalletError(error?.message, error);
+            }
+        } catch (error: any) {
+            this.emit('error', error);
+            throw error;
+        }
+    }
+
+    async signOffchainMessage(message: Uint8Array): Promise<Uint8Array> {
+        try {
+            const transport = this._transport;
+            const publicKey = this._publicKey;
+            if (!transport || !publicKey) throw new WalletNotConnectedError();
+
+            try {
+                const signature = await signOffchainMessage(transport, message, this._derivationPath);
+                return new Uint8Array(signature);
+            } catch (error: any) {
+                throw new WalletSignMessageError(error?.message, error);
+            }
         } catch (error: any) {
             this.emit('error', error);
             throw error;
