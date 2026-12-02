@@ -1,12 +1,12 @@
 import {
     type Adapter,
     type MessageSignerWalletAdapterProps,
-    type Shielded,
     type SignerWalletAdapterProps,
     type SignInMessageSignerWalletAdapterProps,
     type WalletAdapterProps,
     type WalletName,
     type WalletReadyState,
+    type WalletShieldedKeys,
 } from '@solana/wallet-adapter-base';
 import { type PublicKey } from '@solana/web3.js';
 import { createContext, useContext } from 'react';
@@ -35,7 +35,7 @@ export interface WalletContextState {
     signMessage: MessageSignerWalletAdapterProps['signMessage'] | undefined;
     signIn: SignInMessageSignerWalletAdapterProps['signIn'] | undefined;
     /** `undefined` when the connected wallet does not support shielded keys. */
-    shielded: Shielded | undefined;
+    shieldedKeys: WalletShieldedKeys | undefined;
 }
 
 const EMPTY_ARRAY: ReadonlyArray<never> = [];
@@ -69,15 +69,15 @@ const DEFAULT_CONTEXT: Partial<WalletContextState> = {
     signIn() {
         return Promise.reject(logMissingProviderError('call', 'signIn'));
     },
-    shielded: {
+    shieldedKeys: {
         getPublicKeys() {
-            return Promise.reject(logMissingProviderError('call', 'shielded.getPublicKeys'));
+            return Promise.reject(logMissingProviderError('call', 'shieldedKeys.getPublicKeys'));
         },
-        decrypt() {
-            return Promise.reject(logMissingProviderError('call', 'shielded.decrypt'));
+        decryptUtxos() {
+            return Promise.reject(logMissingProviderError('call', 'shieldedKeys.decryptUtxos'));
         },
         grantView() {
-            return Promise.reject(logMissingProviderError('call', 'shielded.grantView'));
+            return Promise.reject(logMissingProviderError('call', 'shieldedKeys.grantView'));
         },
     },
 };

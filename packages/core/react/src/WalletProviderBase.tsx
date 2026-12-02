@@ -1,7 +1,6 @@
 import {
     type Adapter,
     type MessageSignerWalletAdapterProps,
-    type Shielded,
     type ShieldedKeysWalletAdapter,
     type ShieldedKeysWalletAdapterProps,
     type SignerWalletAdapterProps,
@@ -13,6 +12,7 @@ import {
     WalletNotConnectedError,
     WalletNotReadyError,
     WalletReadyState,
+    type WalletShieldedKeys,
 } from '@solana/wallet-adapter-base';
 import { type PublicKey } from '@solana/web3.js';
 import React, { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -284,18 +284,19 @@ export function WalletProviderBase({
         [adapter, connected, publicKey]
     );
 
-    const shielded: Shielded | undefined = useMemo(
+    const shieldedKeys: WalletShieldedKeys | undefined = useMemo(
         () =>
             adapter &&
             'getShieldedPublicKeys' in adapter &&
-            'decryptShielded' in adapter &&
+            'decryptShieldedUtxos' in adapter &&
             'grantShieldedView' in adapter
                 ? {
                       getPublicKeys: (input) =>
                           callShieldedKeys('getShieldedPublicKeys', (a) =>
                               input === undefined ? a.getShieldedPublicKeys() : a.getShieldedPublicKeys(input)
                           ),
-                      decrypt: (input) => callShieldedKeys('decryptShielded', (a) => a.decryptShielded(input)),
+                      decryptUtxos: (input) =>
+                          callShieldedKeys('decryptShieldedUtxos', (a) => a.decryptShieldedUtxos(input)),
                       grantView: (input) => callShieldedKeys('grantShieldedView', (a) => a.grantShieldedView(input)),
                   }
                 : undefined,
@@ -352,7 +353,7 @@ export function WalletProviderBase({
                 signAllTransactions,
                 signMessage,
                 signIn,
-                shielded,
+                shieldedKeys,
             }}
         >
             {children}

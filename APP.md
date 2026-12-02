@@ -120,76 +120,39 @@ export const SendSOLToRandomAddress: FC = () => {
 
 ## Use wallet-held shielded keys
 
-Wallets that implement the custom `tspp:shieldedKeys` feature keep the user's TSPP
-viewing key. The app gets public keys, decrypted outputs, and the 31-byte nullifier
-secret. It computes nullifiers and merge outputs with the SDK. A view grant lets the
-app decrypt for up to 30 minutes after one approval. Without a grant, the wallet asks
-the user to approve each `decrypt` batch.
+Wallets implementing the `tspp:shieldedKeys` Wallet Standard feature expose `useWallet().shieldedKeys`
+(`undefined` when unsupported).
 
 ```tsx
-const { connected, shielded } = useWallet();
+const { connected, shieldedKeys } = useWallet();
 
 async function readPrivateOutputs() {
-    if (!connected || !shielded) {
+    if (!connected || !shieldedKeys) {
         throw new Error('Connect a wallet that supports shielded keys');
     }
-    // 1. One approval covers decrypt until expiresAt. A live grant is returned
-    //    unchanged. The wallet clamps the lifetime to 30 minutes. Pass the
-    //    account's `derivationVersion` ('v0' | 'v1', default 'v0') from its
-    //    on-chain registry record consistently across all three calls.
-    const { expiresAt } = await shielded.grantView({ durationSeconds: 30 * 60 });
 
-    // 2. Public keys. The shielded address contains the nullifier public key.
-    //    This call does not require a grant.
-    const { shieldedAddress, viewingPublicKeys } = await shielded.getPublicKeys();
+    // 1. Optional 30-minute view grant so decryptUtxos skips repeated prompts.
+    //    Pass `derivationMessageVersion: 'v0'` only for legacy accounts (default is `'v1'`).
+    await shieldedKeys.grantView({ durationSeconds: 30 * 60 });
 
-    // 3. Fetch encrypted outputs for the address's view tag with the Zolana SDK
-    //    (`getEncryptedUtxosByTags`). Build one request per output and held viewing
-    //    key: outputs sent before a key rotation open only under a retired key.
-    //    Use label 'ringDeposit' with slot 0 for ring-deposit records.
-    const requests = encryptedOutputs.flatMap((output) =>
-        viewingPublicKeys.map((viewingPublicKey) => ({
+    // 2. Fetch the 99-byte shielded address (last 33 bytes are the tagged viewing public key).
+    const { shieldedAddress } = await shieldedKeys.getPublicKeys();
+    const viewingPublicKey = shieldedAddress.subarray(66);
+
+    // 3. Decrypt indexed UTXO ciphertexts; returns raw plaintexts and the 31-byte nullifier secret.
+    //    Verify each decoded commitment against the indexed UTXO hash before accepting it.
+    const { plaintexts, nullifierSecret } = await shieldedKeys.decryptUtxos({
+        requests: encryptedOutputs.map((output) => ({
             ciphertext: output.ciphertext,
             viewingPublicKey,
             txViewingPublicKey: output.txViewingPublicKey,
             salt: output.salt,
             slotIndex: output.slotIndex,
             label: output.label, // 'transfer' | 'ringDeposit'
-        }))
-    );
-
-    // 4. The wallet decrypts without another prompt while expiresAt is in the future.
-    //    nullifierSecret is the account secret. Compute nullifiers and merge outputs
-    //    from it with the SDK.
-    const { plaintexts, nullifierSecret } = await shielded.decrypt({ requests });
-
-    // 5. Decode each plaintext with the SDK and recompute the UTXO hash from the
-    //    nullifier public key. Discard outputs whose hash does not match the indexed hash.
+        })),
+    });
 }
 ```
 
-`shielded` is `undefined` when the wallet or the connected account lacks the
-feature. A callback saved before a disconnect rejects with
-`WalletNotConnectedError`, and one saved before an account switch with
-`WalletAccountError`. A result that arrives after the account changed is
-discarded with the same errors.
-
-For Wallet Standard wallets, the adapter in `@solana/wallet-standard-wallet-adapter-base`
-also checks the requests and the result. A user denial and a wallet failure both
-reject with `WalletShieldedKeysError`, without the wallet's error message. A
-malformed request rejects with `WalletConfigError` before the wallet sees it. An
-SDK-based adapter that implements the methods itself is responsible for the same
-checks.
-
-Decryption output is unauthenticated: a ciphertext for someone else decrypts to
-noise. Accept an output only after its recomputed hash matches the indexed hash.
-
-`shielded.decrypt` returns the account nullifier secret with the plaintexts. The app
-uses that secret and the SDK to recognize spent notes and to recover merge outputs.
-The viewing secret and the derivation seed stay in the wallet. The feature does not
-return per-transaction viewing keys, so sent history is not available. A transfer
-still needs the owner's signature.
-
-Outside React, call `getShieldedPublicKeys`, `decryptShielded`, and `grantShieldedView`
+Outside React, call `getShieldedPublicKeys`, `decryptShieldedUtxos`, and `grantShieldedView`
 on a connected adapter that exposes them.
-Wallet requirements are in [WALLET.md](./WALLET.md#wallet-held-shielded-keys).

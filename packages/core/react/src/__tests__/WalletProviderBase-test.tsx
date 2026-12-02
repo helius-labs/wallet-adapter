@@ -399,19 +399,19 @@ describe('WalletProviderBase', () => {
     });
     describe.each([
         ['getPublicKeys', 'getShieldedPublicKeys', []],
-        ['decrypt', 'decryptShielded', [{ requests: [] }]],
+        ['decryptUtxos', 'decryptShieldedUtxos', [{ requests: [] }]],
         ['grantView', 'grantShieldedView', [{ durationSeconds: 30 * 60 }]],
-    ] as const)('shielded.%s()', (method, adapterMethod, args) => {
-        function shielded() {
-            return ref.current?.getWalletContextState().shielded;
+    ] as const)('shieldedKeys.%s()', (method, adapterMethod, args) => {
+        function shieldedKeys() {
+            return ref.current?.getWalletContextState().shieldedKeys;
         }
         function getMethod() {
-            return shielded()?.[method] as ((...args: readonly unknown[]) => Promise<unknown>) | undefined;
+            return shieldedKeys()?.[method] as ((...args: readonly unknown[]) => Promise<unknown>) | undefined;
         }
         function installAdapter(call: ReturnType<typeof jest.fn> = jest.fn()) {
             Object.assign(fooWalletAdapter, {
                 getShieldedPublicKeys: jest.fn(),
-                decryptShielded: jest.fn(),
+                decryptShieldedUtxos: jest.fn(),
                 grantShieldedView: jest.fn(),
                 [adapterMethod]: call,
             });
@@ -420,7 +420,7 @@ describe('WalletProviderBase', () => {
 
         it('is undefined for wallets without the capability', () => {
             renderTest({ adapter: fooWalletAdapter });
-            expect(shielded()).toBeUndefined();
+            expect(shieldedKeys()).toBeUndefined();
         });
 
         it('exposes the adapter capability after connecting', async () => {
@@ -439,14 +439,14 @@ describe('WalletProviderBase', () => {
             await act(async () => {
                 await fooWalletAdapter.connect();
             });
-            expect(shielded()).toBeUndefined();
+            expect(shieldedKeys()).toBeUndefined();
             const nextPublicKey = new PublicKey('Bar11111111111111111111111111111111111111111');
             fooWalletAdapter.publicKey = nextPublicKey;
             installAdapter();
             act(() => {
                 fooWalletAdapter.emit('connect', nextPublicKey);
             });
-            expect(shielded()).toBeDefined();
+            expect(shieldedKeys()).toBeDefined();
         });
 
         it('rejects a saved callback after disconnect without contacting the wallet', async () => {
@@ -500,12 +500,12 @@ describe('WalletProviderBase', () => {
             expect(call).toHaveBeenCalledTimes(1);
         });
     });
-    it('forwards derivationVersion input to getShieldedPublicKeys', async () => {
-        const output = { shieldedAddress: new Uint8Array(99), viewingPublicKeys: [], derivationVersion: 'v1' as const };
+    it('forwards derivationMessageVersion input to getShieldedPublicKeys', async () => {
+        const output = { shieldedAddress: new Uint8Array(99), derivationMessageVersion: 'v0' as const };
         const getShieldedPublicKeys = jest.fn().mockResolvedValue(output);
         Object.assign(fooWalletAdapter, {
             getShieldedPublicKeys,
-            decryptShielded: jest.fn(),
+            decryptShieldedUtxos: jest.fn(),
             grantShieldedView: jest.fn(),
         });
         renderTest({ adapter: fooWalletAdapter });
@@ -513,9 +513,9 @@ describe('WalletProviderBase', () => {
             await fooWalletAdapter.connect();
         });
         await expect(
-            ref.current?.getWalletContextState().shielded?.getPublicKeys({ derivationVersion: 'v1' })
+            ref.current?.getWalletContextState().shieldedKeys?.getPublicKeys({ derivationMessageVersion: 'v0' })
         ).resolves.toEqual(output);
-        expect(getShieldedPublicKeys).toHaveBeenCalledWith({ derivationVersion: 'v1' });
+        expect(getShieldedPublicKeys).toHaveBeenCalledWith({ derivationMessageVersion: 'v0' });
     });
     describe('when there is no adapter supplied', () => {
         beforeEach(() => {
