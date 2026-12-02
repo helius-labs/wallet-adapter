@@ -57,9 +57,9 @@
         "@ngraveio/bc-ur": "1.1.12",
         "@types/web": "npm:typescript@^5.8.3",
         "@solana/wallet-standard-chains": "^1.1.2",
-        "@solana/wallet-standard-features": "github:sergeytimoshin/wallet-standard#0439f41f3137c896dc489f98c0a2a4f6739d7e69&path:/packages/core/features",
-        "@solana/wallet-standard-util": "github:sergeytimoshin/wallet-standard#0439f41f3137c896dc489f98c0a2a4f6739d7e69&path:/packages/core/util",
-        "@solana/wallet-standard-wallet-adapter-base": "github:sergeytimoshin/wallet-standard#0439f41f3137c896dc489f98c0a2a4f6739d7e69&path:/packages/wallet-adapter/base"
+        "@solana/wallet-standard-features": "github:sergeytimoshin/wallet-standard#81c0824af6f64fa6fb5f6e097110003bd8f41932&path:/packages/core/features",
+        "@solana/wallet-standard-util": "^1.2.0",
+        "@solana/wallet-standard-wallet-adapter-base": "github:sergeytimoshin/wallet-standard#81c0824af6f64fa6fb5f6e097110003bd8f41932&path:/packages/wallet-adapter/base"
     },
     "resolutions": {
         "@solana/wallet-adapter-base": "workspace:^",
@@ -67,9 +67,9 @@
         "@ngraveio/bc-ur": "1.1.12",
         "@types/web": "npm:typescript@^5.8.3",
         "@solana/wallet-standard-chains": "^1.1.2",
-        "@solana/wallet-standard-features": "github:sergeytimoshin/wallet-standard#0439f41f3137c896dc489f98c0a2a4f6739d7e69&path:/packages/core/features",
-        "@solana/wallet-standard-util": "github:sergeytimoshin/wallet-standard#0439f41f3137c896dc489f98c0a2a4f6739d7e69&path:/packages/core/util",
-        "@solana/wallet-standard-wallet-adapter-base": "github:sergeytimoshin/wallet-standard#0439f41f3137c896dc489f98c0a2a4f6739d7e69&path:/packages/wallet-adapter/base"
+        "@solana/wallet-standard-features": "github:sergeytimoshin/wallet-standard#81c0824af6f64fa6fb5f6e097110003bd8f41932&path:/packages/core/features",
+        "@solana/wallet-standard-util": "^1.2.0",
+        "@solana/wallet-standard-wallet-adapter-base": "github:sergeytimoshin/wallet-standard#81c0824af6f64fa6fb5f6e097110003bd8f41932&path:/packages/wallet-adapter/base"
     },
     "@parcel/resolver-default": {
         "packageExports": true

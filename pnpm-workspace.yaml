@@ -3,7 +3,6 @@ packages:
 
 onlyBuiltDependencies:
   - '@solana/wallet-standard-features'
-  - '@solana/wallet-standard-util'
   - '@solana/wallet-standard-wallet-adapter-base'
   - '@parcel/watcher'
   - '@swc/core'

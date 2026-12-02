@@ -10,9 +10,9 @@ overrides:
   '@ngraveio/bc-ur': 1.1.12
   '@types/web': npm:typescript@^5.8.3
   '@solana/wallet-standard-chains': ^1.1.2
-  '@solana/wallet-standard-features': github:sergeytimoshin/wallet-standard#0439f41f3137c896dc489f98c0a2a4f6739d7e69&path:/packages/core/features
-  '@solana/wallet-standard-util': github:sergeytimoshin/wallet-standard#0439f41f3137c896dc489f98c0a2a4f6739d7e69&path:/packages/core/util
-  '@solana/wallet-standard-wallet-adapter-base': github:sergeytimoshin/wallet-standard#0439f41f3137c896dc489f98c0a2a4f6739d7e69&path:/packages/wallet-adapter/base
+  '@solana/wallet-standard-features': github:sergeytimoshin/wallet-standard#81c0824af6f64fa6fb5f6e097110003bd8f41932&path:/packages/core/features
+  '@solana/wallet-standard-util': ^1.2.0
+  '@solana/wallet-standard-wallet-adapter-base': github:sergeytimoshin/wallet-standard#81c0824af6f64fa6fb5f6e097110003bd8f41932&path:/packages/wallet-adapter/base
 
 importers:
 
@@ -79,8 +79,8 @@ importers:
   packages/core/base:
     dependencies:
       '@solana/wallet-standard-features':
-        specifier: github:sergeytimoshin/wallet-standard#0439f41f3137c896dc489f98c0a2a4f6739d7e69&path:/packages/core/features
-        version: https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/0439f41f3137c896dc489f98c0a2a4f6739d7e69#path:/packages/core/features
+        specifier: github:sergeytimoshin/wallet-standard#81c0824af6f64fa6fb5f6e097110003bd8f41932&path:/packages/core/features
+        version: https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/81c0824af6f64fa6fb5f6e097110003bd8f41932#path:/packages/core/features
       '@wallet-standard/base':
         specifier: ^1.1.0
         version: 1.1.0
@@ -177,11 +177,11 @@ importers:
         specifier: workspace:^
         version: link:../../wallets/wallets
       '@solana/wallet-standard-features':
-        specifier: github:sergeytimoshin/wallet-standard#0439f41f3137c896dc489f98c0a2a4f6739d7e69&path:/packages/core/features
-        version: https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/0439f41f3137c896dc489f98c0a2a4f6739d7e69#path:/packages/core/features
+        specifier: github:sergeytimoshin/wallet-standard#81c0824af6f64fa6fb5f6e097110003bd8f41932&path:/packages/core/features
+        version: https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/81c0824af6f64fa6fb5f6e097110003bd8f41932#path:/packages/core/features
       '@solana/wallet-standard-util':
-        specifier: github:sergeytimoshin/wallet-standard#0439f41f3137c896dc489f98c0a2a4f6739d7e69&path:/packages/core/util
-        version: https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/0439f41f3137c896dc489f98c0a2a4f6739d7e69#path:/packages/core/util(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.8.3)
+        specifier: ^1.2.0
+        version: 1.2.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.8.3)
       '@solana/web3.js':
         specifier: ^1.99.0
         version: 1.99.0(bufferutil@4.0.9)(typescript@5.8.3)(utf-8-validate@5.0.10)
@@ -829,11 +829,11 @@ importers:
         specifier: workspace:^
         version: link:../../core/base
       '@solana/wallet-standard-features':
-        specifier: github:sergeytimoshin/wallet-standard#0439f41f3137c896dc489f98c0a2a4f6739d7e69&path:/packages/core/features
-        version: https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/0439f41f3137c896dc489f98c0a2a4f6739d7e69#path:/packages/core/features
+        specifier: github:sergeytimoshin/wallet-standard#81c0824af6f64fa6fb5f6e097110003bd8f41932&path:/packages/core/features
+        version: https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/81c0824af6f64fa6fb5f6e097110003bd8f41932#path:/packages/core/features
       '@solana/wallet-standard-util':
-        specifier: github:sergeytimoshin/wallet-standard#0439f41f3137c896dc489f98c0a2a4f6739d7e69&path:/packages/core/util
-        version: https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/0439f41f3137c896dc489f98c0a2a4f6739d7e69#path:/packages/core/util(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.8.3)
+        specifier: ^1.2.0
+        version: 1.2.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.8.3)
     devDependencies:
       '@solana/web3.js':
         specifier: ^1.99.0
@@ -2909,18 +2909,17 @@ packages:
     resolution: {integrity: sha512-FaSmnVsIHkHhYlH8XX0Y4TYS+ebM+scW7ZeDkdXo3GiKge61Z34MfBPinZSUMV08hCtzxxqH2ydeU9+q/KDrLA==}
     engines: {node: '>=16'}
 
-  '@solana/wallet-standard-features@https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/0439f41f3137c896dc489f98c0a2a4f6739d7e69#path:/packages/core/features':
-    resolution: {path: /packages/core/features, tarball: https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/0439f41f3137c896dc489f98c0a2a4f6739d7e69}
+  '@solana/wallet-standard-features@https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/81c0824af6f64fa6fb5f6e097110003bd8f41932#path:/packages/core/features':
+    resolution: {path: /packages/core/features, tarball: https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/81c0824af6f64fa6fb5f6e097110003bd8f41932}
     version: 1.5.0
     engines: {node: '>=22'}
 
-  '@solana/wallet-standard-util@https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/0439f41f3137c896dc489f98c0a2a4f6739d7e69#path:/packages/core/util':
-    resolution: {path: /packages/core/util, tarball: https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/0439f41f3137c896dc489f98c0a2a4f6739d7e69}
-    version: 1.2.0
+  '@solana/wallet-standard-util@1.2.0':
+    resolution: {integrity: sha512-LDtWnOZ+ELaRT5woO/5xP0XI6lUvg0BqFdG8+BlWNMlaJJfhJFUVnQyKWt0LHw23GuWHj5983Vp30iue/JJS9w==}
     engines: {node: '>=22'}
 
-  '@solana/wallet-standard-wallet-adapter-base@https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/0439f41f3137c896dc489f98c0a2a4f6739d7e69#path:/packages/wallet-adapter/base':
-    resolution: {path: /packages/wallet-adapter/base, tarball: https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/0439f41f3137c896dc489f98c0a2a4f6739d7e69}
+  '@solana/wallet-standard-wallet-adapter-base@https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/81c0824af6f64fa6fb5f6e097110003bd8f41932#path:/packages/wallet-adapter/base':
+    resolution: {path: /packages/wallet-adapter/base, tarball: https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/81c0824af6f64fa6fb5f6e097110003bd8f41932}
     version: 1.1.7
     engines: {node: '>=22'}
     peerDependencies:
@@ -9851,7 +9850,7 @@ snapshots:
   '@solana-mobile/mobile-wallet-adapter-protocol@2.2.1(@solana/wallet-adapter-base@packages+core+base)(@solana/web3.js@1.99.0(bufferutil@4.0.9)(typescript@5.8.3)(utf-8-validate@5.0.10))(bs58@5.0.0)(fastestsmallesttextencoderdecoder@1.0.22)(react-native@0.79.1(@babel/core@7.26.10)(@types/react@19.1.7)(bufferutil@4.0.9)(react@19.1.0)(utf-8-validate@5.0.10))(react@19.1.0)(typescript@5.8.3)':
     dependencies:
       '@solana/wallet-standard': 1.1.4(@solana/wallet-adapter-base@packages+core+base)(@solana/web3.js@1.99.0(bufferutil@4.0.9)(typescript@5.8.3)(utf-8-validate@5.0.10))(bs58@5.0.0)(fastestsmallesttextencoderdecoder@1.0.22)(react@19.1.0)(typescript@5.8.3)
-      '@solana/wallet-standard-util': https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/0439f41f3137c896dc489f98c0a2a4f6739d7e69#path:/packages/core/util(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.8.3)
+      '@solana/wallet-standard-util': 1.2.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.8.3)
       '@wallet-standard/core': 1.1.1
       js-base64: 3.7.7
       react-native: 0.79.1(@babel/core@7.26.10)(@types/react@19.1.7)(bufferutil@4.0.9)(react@19.1.0)(utf-8-validate@5.0.10)
@@ -9868,7 +9867,7 @@ snapshots:
       '@solana-mobile/mobile-wallet-adapter-protocol-web3js': 2.2.0(@solana/wallet-adapter-base@packages+core+base)(@solana/web3.js@1.99.0(bufferutil@4.0.9)(typescript@5.8.3)(utf-8-validate@5.0.10))(fastestsmallesttextencoderdecoder@1.0.22)(react-native@0.79.1(@babel/core@7.26.10)(@types/react@19.1.7)(bufferutil@4.0.9)(react@19.1.0)(utf-8-validate@5.0.10))(react@19.1.0)(typescript@5.8.3)
       '@solana-mobile/wallet-standard-mobile': 0.2.0(@solana/wallet-adapter-base@packages+core+base)(@solana/web3.js@1.99.0(bufferutil@4.0.9)(typescript@5.8.3)(utf-8-validate@5.0.10))(fastestsmallesttextencoderdecoder@1.0.22)(react-native@0.79.1(@babel/core@7.26.10)(@types/react@19.1.7)(bufferutil@4.0.9)(react@19.1.0)(utf-8-validate@5.0.10))(react@19.1.0)(typescript@5.8.3)
       '@solana/wallet-adapter-base': link:packages/core/base
-      '@solana/wallet-standard-features': https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/0439f41f3137c896dc489f98c0a2a4f6739d7e69#path:/packages/core/features
+      '@solana/wallet-standard-features': https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/81c0824af6f64fa6fb5f6e097110003bd8f41932#path:/packages/core/features
       '@solana/web3.js': 1.99.0(bufferutil@4.0.9)(typescript@5.8.3)(utf-8-validate@5.0.10)
       js-base64: 3.7.7
     optionalDependencies:
@@ -9883,7 +9882,7 @@ snapshots:
     dependencies:
       '@solana-mobile/mobile-wallet-adapter-protocol-web3js': 2.2.0(@solana/wallet-adapter-base@packages+core+base)(@solana/web3.js@1.99.0(bufferutil@4.0.9)(typescript@5.8.3)(utf-8-validate@5.0.10))(fastestsmallesttextencoderdecoder@1.0.22)(react-native@0.79.1(@babel/core@7.26.10)(@types/react@19.1.7)(bufferutil@4.0.9)(react@19.1.0)(utf-8-validate@5.0.10))(react@19.1.0)(typescript@5.8.3)
       '@solana/wallet-standard-chains': 1.1.2
-      '@solana/wallet-standard-features': https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/0439f41f3137c896dc489f98c0a2a4f6739d7e69#path:/packages/core/features
+      '@solana/wallet-standard-features': https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/81c0824af6f64fa6fb5f6e097110003bd8f41932#path:/packages/core/features
       '@solana/web3.js': 1.99.0(bufferutil@4.0.9)(typescript@5.8.3)(utf-8-validate@5.0.10)
       '@wallet-standard/base': 1.1.0
       '@wallet-standard/features': 1.1.0
@@ -10352,33 +10351,33 @@ snapshots:
   '@solana/wallet-standard-core@1.1.2(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.8.3)':
     dependencies:
       '@solana/wallet-standard-chains': 1.1.2
-      '@solana/wallet-standard-features': https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/0439f41f3137c896dc489f98c0a2a4f6739d7e69#path:/packages/core/features
-      '@solana/wallet-standard-util': https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/0439f41f3137c896dc489f98c0a2a4f6739d7e69#path:/packages/core/util(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.8.3)
+      '@solana/wallet-standard-features': https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/81c0824af6f64fa6fb5f6e097110003bd8f41932#path:/packages/core/features
+      '@solana/wallet-standard-util': 1.2.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.8.3)
     transitivePeerDependencies:
       - fastestsmallesttextencoderdecoder
       - typescript
 
-  '@solana/wallet-standard-features@https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/0439f41f3137c896dc489f98c0a2a4f6739d7e69#path:/packages/core/features':
+  '@solana/wallet-standard-features@https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/81c0824af6f64fa6fb5f6e097110003bd8f41932#path:/packages/core/features':
     dependencies:
       '@wallet-standard/base': 1.1.0
       '@wallet-standard/features': 1.1.0
 
-  '@solana/wallet-standard-util@https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/0439f41f3137c896dc489f98c0a2a4f6739d7e69#path:/packages/core/util(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.8.3)':
+  '@solana/wallet-standard-util@1.2.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.8.3)':
     dependencies:
       '@noble/curves': 1.9.7
       '@solana/addresses': 8.4.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.8.3)
       '@solana/wallet-standard-chains': 1.1.2
-      '@solana/wallet-standard-features': https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/0439f41f3137c896dc489f98c0a2a4f6739d7e69#path:/packages/core/features
+      '@solana/wallet-standard-features': https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/81c0824af6f64fa6fb5f6e097110003bd8f41932#path:/packages/core/features
     transitivePeerDependencies:
       - fastestsmallesttextencoderdecoder
       - typescript
 
-  '@solana/wallet-standard-wallet-adapter-base@https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/0439f41f3137c896dc489f98c0a2a4f6739d7e69#path:/packages/wallet-adapter/base(@solana/web3.js@1.99.0(bufferutil@4.0.9)(typescript@5.8.3)(utf-8-validate@5.0.10))(bs58@5.0.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.8.3)':
+  '@solana/wallet-standard-wallet-adapter-base@https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/81c0824af6f64fa6fb5f6e097110003bd8f41932#path:/packages/wallet-adapter/base(@solana/web3.js@1.99.0(bufferutil@4.0.9)(typescript@5.8.3)(utf-8-validate@5.0.10))(bs58@5.0.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.8.3)':
     dependencies:
       '@solana/wallet-adapter-base': link:packages/core/base
       '@solana/wallet-standard-chains': 1.1.2
-      '@solana/wallet-standard-features': https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/0439f41f3137c896dc489f98c0a2a4f6739d7e69#path:/packages/core/features
-      '@solana/wallet-standard-util': https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/0439f41f3137c896dc489f98c0a2a4f6739d7e69#path:/packages/core/util(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.8.3)
+      '@solana/wallet-standard-features': https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/81c0824af6f64fa6fb5f6e097110003bd8f41932#path:/packages/core/features
+      '@solana/wallet-standard-util': 1.2.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.8.3)
       '@solana/web3.js': 1.99.0(bufferutil@4.0.9)(typescript@5.8.3)(utf-8-validate@5.0.10)
       '@wallet-standard/app': 1.1.0
       '@wallet-standard/base': 1.1.0
@@ -10392,7 +10391,7 @@ snapshots:
   '@solana/wallet-standard-wallet-adapter-react@1.1.4(@solana/wallet-adapter-base@packages+core+base)(@solana/web3.js@1.99.0(bufferutil@4.0.9)(typescript@5.8.3)(utf-8-validate@5.0.10))(bs58@5.0.0)(fastestsmallesttextencoderdecoder@1.0.22)(react@19.1.0)(typescript@5.8.3)':
     dependencies:
       '@solana/wallet-adapter-base': link:packages/core/base
-      '@solana/wallet-standard-wallet-adapter-base': https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/0439f41f3137c896dc489f98c0a2a4f6739d7e69#path:/packages/wallet-adapter/base(@solana/web3.js@1.99.0(bufferutil@4.0.9)(typescript@5.8.3)(utf-8-validate@5.0.10))(bs58@5.0.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.8.3)
+      '@solana/wallet-standard-wallet-adapter-base': https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/81c0824af6f64fa6fb5f6e097110003bd8f41932#path:/packages/wallet-adapter/base(@solana/web3.js@1.99.0(bufferutil@4.0.9)(typescript@5.8.3)(utf-8-validate@5.0.10))(bs58@5.0.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.8.3)
       '@wallet-standard/app': 1.1.0
       '@wallet-standard/base': 1.1.0
       react: 19.1.0
@@ -10404,7 +10403,7 @@ snapshots:
 
   '@solana/wallet-standard-wallet-adapter@1.1.4(@solana/wallet-adapter-base@packages+core+base)(@solana/web3.js@1.99.0(bufferutil@4.0.9)(typescript@5.8.3)(utf-8-validate@5.0.10))(bs58@5.0.0)(fastestsmallesttextencoderdecoder@1.0.22)(react@19.1.0)(typescript@5.8.3)':
     dependencies:
-      '@solana/wallet-standard-wallet-adapter-base': https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/0439f41f3137c896dc489f98c0a2a4f6739d7e69#path:/packages/wallet-adapter/base(@solana/web3.js@1.99.0(bufferutil@4.0.9)(typescript@5.8.3)(utf-8-validate@5.0.10))(bs58@5.0.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.8.3)
+      '@solana/wallet-standard-wallet-adapter-base': https://codeload.github.com/sergeytimoshin/wallet-standard/tar.gz/81c0824af6f64fa6fb5f6e097110003bd8f41932#path:/packages/wallet-adapter/base(@solana/web3.js@1.99.0(bufferutil@4.0.9)(typescript@5.8.3)(utf-8-validate@5.0.10))(bs58@5.0.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.8.3)
       '@solana/wallet-standard-wallet-adapter-react': 1.1.4(@solana/wallet-adapter-base@packages+core+base)(@solana/web3.js@1.99.0(bufferutil@4.0.9)(typescript@5.8.3)(utf-8-validate@5.0.10))(bs58@5.0.0)(fastestsmallesttextencoderdecoder@1.0.22)(react@19.1.0)(typescript@5.8.3)
     transitivePeerDependencies:
       - '@solana/wallet-adapter-base'

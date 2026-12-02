@@ -2,7 +2,6 @@ import {
     type Adapter,
     type MessageSignerWalletAdapterProps,
     type ShieldedKeysWalletAdapter,
-    type ShieldedKeysWalletAdapterProps,
     type SignerWalletAdapterProps,
     type SignInMessageSignerWalletAdapterProps,
     WalletAccountError,
@@ -257,14 +256,20 @@ export function WalletProviderBase({
 
     // Shielded keys methods if the wallet supports them. Standard wallet adapters add and remove
     // the methods per account, so `publicKey` is a dependency to resolve them again on a switch.
-    // A saved callback still checks, before and after the wallet call, that the account it was
-    // created for is connected, so results for one account are never returned for another.
-    const callShieldedKeys = useCallback(
-        async <T,>(
-            method: keyof ShieldedKeysWalletAdapterProps,
+    // A saved callback checks before and after the wallet call that the same account is connected.
+    const shieldedKeys: WalletShieldedKeys | undefined = useMemo(() => {
+        if (
+            !adapter ||
+            !('getShieldedPublicKeys' in adapter) ||
+            !('decryptShieldedUtxos' in adapter) ||
+            !('grantShieldedView' in adapter)
+        ) {
+            return undefined;
+        }
+        const callShielded = async <T,>(
+            method: 'getShieldedPublicKeys' | 'decryptShieldedUtxos' | 'grantShieldedView',
             call: (adapter: ShieldedKeysWalletAdapter) => Promise<T>
         ): Promise<T> => {
-            if (!adapter) throw handleErrorRef.current(new WalletNotConnectedError());
             const assertAccount = () => {
                 if (!connected || !adapter.connected || !publicKey) {
                     throw handleErrorRef.current(new WalletNotConnectedError(), adapter);
@@ -280,28 +285,16 @@ export function WalletProviderBase({
             const output = await call(adapter as ShieldedKeysWalletAdapter);
             assertAccount();
             return output;
-        },
-        [adapter, connected, publicKey]
-    );
-
-    const shieldedKeys: WalletShieldedKeys | undefined = useMemo(
-        () =>
-            adapter &&
-            'getShieldedPublicKeys' in adapter &&
-            'decryptShieldedUtxos' in adapter &&
-            'grantShieldedView' in adapter
-                ? {
-                      getPublicKeys: (input) =>
-                          callShieldedKeys('getShieldedPublicKeys', (a) =>
-                              input === undefined ? a.getShieldedPublicKeys() : a.getShieldedPublicKeys(input)
-                          ),
-                      decryptUtxos: (input) =>
-                          callShieldedKeys('decryptShieldedUtxos', (a) => a.decryptShieldedUtxos(input)),
-                      grantView: (input) => callShieldedKeys('grantShieldedView', (a) => a.grantShieldedView(input)),
-                  }
-                : undefined,
-        [adapter, callShieldedKeys]
-    );
+        };
+        return {
+            getPublicKeys: (input) =>
+                callShielded('getShieldedPublicKeys', (a) =>
+                    input === undefined ? a.getShieldedPublicKeys() : a.getShieldedPublicKeys(input)
+                ),
+            decryptUtxos: (input) => callShielded('decryptShieldedUtxos', (a) => a.decryptShieldedUtxos(input)),
+            grantView: (input) => callShielded('grantShieldedView', (a) => a.grantShieldedView(input)),
+        };
+    }, [adapter, connected, publicKey]);
 
     const handleConnect = useCallback(async () => {
         if (isConnectingRef.current || isDisconnectingRef.current || wallet?.adapter.connected) return;
