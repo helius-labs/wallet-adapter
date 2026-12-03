@@ -1,6 +1,4 @@
 import type {
-    ShieldedKeysVersion,
-    TSPPDecryptRequest,
     TSPPDecryptUtxosInput,
     TSPPDecryptUtxosOutput,
     TSPPGetPublicKeysInput,
@@ -10,30 +8,21 @@ import type {
 } from '@solana/wallet-standard-features';
 import type { WalletAdapter, WalletAdapterProps } from './adapter.js';
 
-export type { ShieldedKeysVersion };
-
-export type ShieldedDecryptRequest = TSPPDecryptRequest;
-
 export type GetShieldedPublicKeysInput = Omit<TSPPGetPublicKeysInput, 'account'>;
-export type GetShieldedPublicKeysOutput = TSPPGetPublicKeysOutput;
-
 export type DecryptShieldedUtxosInput = Omit<TSPPDecryptUtxosInput, 'account'>;
-export type DecryptShieldedUtxosOutput = TSPPDecryptUtxosOutput;
-
 export type GrantShieldedViewInput = Omit<TSPPGrantViewInput, 'account'>;
-export type GrantShieldedViewOutput = TSPPGrantViewOutput;
 
 /** Shielded key calls on `useWallet().shieldedKeys`. Present only when supported by the connected account. */
 export interface WalletShieldedKeys {
-    getPublicKeys(input?: GetShieldedPublicKeysInput): Promise<GetShieldedPublicKeysOutput>;
-    decryptUtxos(input: DecryptShieldedUtxosInput): Promise<DecryptShieldedUtxosOutput>;
-    grantView(input: GrantShieldedViewInput): Promise<GrantShieldedViewOutput>;
+    getPublicKeys(input?: GetShieldedPublicKeysInput): Promise<TSPPGetPublicKeysOutput>;
+    decryptUtxos(input: DecryptShieldedUtxosInput): Promise<TSPPDecryptUtxosOutput>;
+    grantView(input: GrantShieldedViewInput): Promise<TSPPGrantViewOutput>;
 }
 
 export interface ShieldedKeysWalletAdapterProps<Name extends string = string> extends WalletAdapterProps<Name> {
-    getShieldedPublicKeys(input?: GetShieldedPublicKeysInput): Promise<GetShieldedPublicKeysOutput>;
-    decryptShieldedUtxos(input: DecryptShieldedUtxosInput): Promise<DecryptShieldedUtxosOutput>;
-    grantShieldedView(input: GrantShieldedViewInput): Promise<GrantShieldedViewOutput>;
+    getShieldedPublicKeys(input?: GetShieldedPublicKeysInput): Promise<TSPPGetPublicKeysOutput>;
+    decryptShieldedUtxos(input: DecryptShieldedUtxosInput): Promise<TSPPDecryptUtxosOutput>;
+    grantShieldedView(input: GrantShieldedViewInput): Promise<TSPPGrantViewOutput>;
 }
 
 export type ShieldedKeysWalletAdapter<Name extends string = string> = WalletAdapter<Name> &
