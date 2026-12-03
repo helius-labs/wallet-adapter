@@ -5,7 +5,7 @@ import {
     type SolanaSignMessageFeature,
     SolanaSignTransaction,
     type SolanaSignTransactionFeature,
-    type TSPPShieldedKeysFeature,
+    type PrivacyRingsKeyFeature,
 } from '@solana/wallet-standard-features';
 import type { Wallet as StandardWallet, WalletWithFeatures as StandardWalletWithFeatures } from '@wallet-standard/base';
 import {
@@ -21,7 +21,7 @@ export type WalletAdapterCompatibleStandardWallet = StandardWalletWithFeatures<
     StandardConnectFeature &
         StandardEventsFeature &
         (SolanaSignAndSendTransactionFeature | SolanaSignTransactionFeature) &
-        (StandardDisconnectFeature | SolanaSignMessageFeature | SolanaSignInFeature | TSPPShieldedKeysFeature | object)
+        (StandardDisconnectFeature | SolanaSignMessageFeature | SolanaSignInFeature | PrivacyRingsKeyFeature | object)
 >;
 
 export interface StandardWalletAdapterProps<Name extends string = string> extends WalletAdapterProps<Name> {

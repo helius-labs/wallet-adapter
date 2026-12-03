@@ -1,7 +1,7 @@
 import {
     type Adapter,
     type MessageSignerWalletAdapterProps,
-    type ShieldedKeysWalletAdapter,
+    type PrivacyRingsKeysWalletAdapter,
     type SignerWalletAdapterProps,
     type SignInMessageSignerWalletAdapterProps,
     WalletAccountError,
@@ -11,7 +11,7 @@ import {
     WalletNotConnectedError,
     WalletNotReadyError,
     WalletReadyState,
-    type WalletShieldedKeys,
+    type WalletPrivacyRingsKeys,
 } from '@solana/wallet-adapter-base';
 import { type PublicKey } from '@solana/web3.js';
 import React, { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -254,22 +254,22 @@ export function WalletProviderBase({
         [adapter]
     );
 
-    // Shielded keys methods if the wallet supports them. Standard wallet adapters add and remove
+    // Privacy Rings keys methods if the wallet supports them. Standard wallet adapters add and remove
     // the methods per account, so `publicKey` is a dependency to resolve them again on a switch.
     // A saved callback checks before and after the wallet call that the same account is connected.
-    const shieldedKeys: WalletShieldedKeys | undefined = useMemo(() => {
-        const candidate = adapter as Partial<ShieldedKeysWalletAdapter> | null;
+    const privacyRingsKeys: WalletPrivacyRingsKeys | undefined = useMemo(() => {
+        const candidate = adapter as Partial<PrivacyRingsKeysWalletAdapter> | null;
         if (
             !adapter ||
-            typeof candidate?.getShieldedPublicKeys !== 'function' ||
-            typeof candidate?.decryptShieldedUtxos !== 'function' ||
-            typeof candidate?.grantShieldedView !== 'function'
+            typeof candidate?.getPrivacyRingsPublicKeys !== 'function' ||
+            typeof candidate?.decryptPrivacyRingsUtxos !== 'function' ||
+            typeof candidate?.grantPrivacyRingsView !== 'function'
         ) {
             return undefined;
         }
-        const callShielded = async <T,>(
-            method: 'getShieldedPublicKeys' | 'decryptShieldedUtxos' | 'grantShieldedView',
-            call: (adapter: ShieldedKeysWalletAdapter) => Promise<T>
+        const callPrivacyRings = async <T,>(
+            method: 'getPrivacyRingsPublicKeys' | 'decryptPrivacyRingsUtxos' | 'grantPrivacyRingsView',
+            call: (adapter: PrivacyRingsKeysWalletAdapter) => Promise<T>
         ): Promise<T> => {
             const assertAccount = () => {
                 if (!connected || !adapter.connected || !publicKey) {
@@ -280,20 +280,21 @@ export function WalletProviderBase({
                 }
             };
             assertAccount();
-            if (typeof (adapter as Partial<ShieldedKeysWalletAdapter>)[method] !== 'function') {
+            if (typeof (adapter as Partial<PrivacyRingsKeysWalletAdapter>)[method] !== 'function') {
                 throw handleErrorRef.current(new WalletAccountError(), adapter);
             }
-            const output = await call(adapter as ShieldedKeysWalletAdapter);
+            const output = await call(adapter as PrivacyRingsKeysWalletAdapter);
             assertAccount();
             return output;
         };
         return {
             getPublicKeys: (input) =>
-                callShielded('getShieldedPublicKeys', (a) =>
-                    input === undefined ? a.getShieldedPublicKeys() : a.getShieldedPublicKeys(input)
+                callPrivacyRings('getPrivacyRingsPublicKeys', (a) =>
+                    input === undefined ? a.getPrivacyRingsPublicKeys() : a.getPrivacyRingsPublicKeys(input)
                 ),
-            decryptUtxos: (input) => callShielded('decryptShieldedUtxos', (a) => a.decryptShieldedUtxos(input)),
-            grantView: (input) => callShielded('grantShieldedView', (a) => a.grantShieldedView(input)),
+            decryptUtxos: (input) =>
+                callPrivacyRings('decryptPrivacyRingsUtxos', (a) => a.decryptPrivacyRingsUtxos(input)),
+            grantView: (input) => callPrivacyRings('grantPrivacyRingsView', (a) => a.grantPrivacyRingsView(input)),
         };
     }, [adapter, connected, publicKey]);
 
@@ -347,7 +348,7 @@ export function WalletProviderBase({
                 signAllTransactions,
                 signMessage,
                 signIn,
-                shieldedKeys,
+                privacyRingsKeys,
             }}
         >
             {children}
