@@ -423,6 +423,17 @@ describe('WalletProviderBase', () => {
             expect(shieldedKeys()).toBeUndefined();
         });
 
+        it('is undefined when the adapter defines the capability property as undefined', () => {
+            Object.assign(fooWalletAdapter, {
+                getShieldedPublicKeys: jest.fn(),
+                decryptShieldedUtxos: jest.fn(),
+                grantShieldedView: jest.fn(),
+                [adapterMethod]: undefined,
+            });
+            renderTest({ adapter: fooWalletAdapter });
+            expect(shieldedKeys()).toBeUndefined();
+        });
+
         it('exposes the adapter capability after connecting', async () => {
             const output = { result: method };
             const call = installAdapter(jest.fn().mockResolvedValue(output));

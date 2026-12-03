@@ -258,11 +258,12 @@ export function WalletProviderBase({
     // the methods per account, so `publicKey` is a dependency to resolve them again on a switch.
     // A saved callback checks before and after the wallet call that the same account is connected.
     const shieldedKeys: WalletShieldedKeys | undefined = useMemo(() => {
+        const candidate = adapter as Partial<ShieldedKeysWalletAdapter> | null;
         if (
             !adapter ||
-            !('getShieldedPublicKeys' in adapter) ||
-            !('decryptShieldedUtxos' in adapter) ||
-            !('grantShieldedView' in adapter)
+            typeof candidate?.getShieldedPublicKeys !== 'function' ||
+            typeof candidate?.decryptShieldedUtxos !== 'function' ||
+            typeof candidate?.grantShieldedView !== 'function'
         ) {
             return undefined;
         }
