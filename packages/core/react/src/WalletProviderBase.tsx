@@ -1,14 +1,17 @@
 import {
     type Adapter,
     type MessageSignerWalletAdapterProps,
+    type PrivacyRingsKeysWalletAdapter,
     type SignerWalletAdapterProps,
     type SignInMessageSignerWalletAdapterProps,
+    WalletAccountError,
     type WalletAdapterProps,
     type WalletError,
     type WalletName,
     WalletNotConnectedError,
     WalletNotReadyError,
     WalletReadyState,
+    type WalletPrivacyRingsKeys,
 } from '@solana/wallet-adapter-base';
 import { type PublicKey } from '@solana/web3.js';
 import React, { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -251,6 +254,50 @@ export function WalletProviderBase({
         [adapter]
     );
 
+    // Privacy Rings keys methods if the wallet supports them. Standard wallet adapters add and remove
+    // the methods per account, so `publicKey` is a dependency to resolve them again on a switch.
+    // A saved callback checks before and after the wallet call that the same account is connected.
+    const privacyRingsKeys: WalletPrivacyRingsKeys | undefined = useMemo(() => {
+        const candidate = adapter as Partial<PrivacyRingsKeysWalletAdapter> | null;
+        if (
+            !adapter ||
+            typeof candidate?.getPrivacyRingsPublicKeys !== 'function' ||
+            typeof candidate?.decryptPrivacyRingsUtxos !== 'function' ||
+            typeof candidate?.grantPrivacyRingsView !== 'function'
+        ) {
+            return undefined;
+        }
+        const callPrivacyRings = async <T,>(
+            method: 'getPrivacyRingsPublicKeys' | 'decryptPrivacyRingsUtxos' | 'grantPrivacyRingsView',
+            call: (adapter: PrivacyRingsKeysWalletAdapter) => Promise<T>
+        ): Promise<T> => {
+            const assertAccount = () => {
+                if (!connected || !adapter.connected || !publicKey) {
+                    throw handleErrorRef.current(new WalletNotConnectedError(), adapter);
+                }
+                if (!adapter.publicKey?.equals(publicKey)) {
+                    throw handleErrorRef.current(new WalletAccountError(), adapter);
+                }
+            };
+            assertAccount();
+            if (typeof (adapter as Partial<PrivacyRingsKeysWalletAdapter>)[method] !== 'function') {
+                throw handleErrorRef.current(new WalletAccountError(), adapter);
+            }
+            const output = await call(adapter as PrivacyRingsKeysWalletAdapter);
+            assertAccount();
+            return output;
+        };
+        return {
+            getPublicKeys: (input) =>
+                callPrivacyRings('getPrivacyRingsPublicKeys', (a) =>
+                    input === undefined ? a.getPrivacyRingsPublicKeys() : a.getPrivacyRingsPublicKeys(input)
+                ),
+            decryptUtxos: (input) =>
+                callPrivacyRings('decryptPrivacyRingsUtxos', (a) => a.decryptPrivacyRingsUtxos(input)),
+            grantView: (input) => callPrivacyRings('grantPrivacyRingsView', (a) => a.grantPrivacyRingsView(input)),
+        };
+    }, [adapter, connected, publicKey]);
+
     const handleConnect = useCallback(async () => {
         if (isConnectingRef.current || isDisconnectingRef.current || wallet?.adapter.connected) return;
         if (!wallet) throw handleErrorRef.current(new WalletNotSelectedError());
@@ -301,6 +348,7 @@ export function WalletProviderBase({
                 signAllTransactions,
                 signMessage,
                 signIn,
+                privacyRingsKeys,
             }}
         >
             {children}

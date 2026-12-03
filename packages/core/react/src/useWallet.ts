@@ -6,6 +6,7 @@ import {
     type WalletAdapterProps,
     type WalletName,
     type WalletReadyState,
+    type WalletPrivacyRingsKeys,
 } from '@solana/wallet-adapter-base';
 import { type PublicKey } from '@solana/web3.js';
 import { createContext, useContext } from 'react';
@@ -33,6 +34,8 @@ export interface WalletContextState {
     signAllTransactions: SignerWalletAdapterProps['signAllTransactions'] | undefined;
     signMessage: MessageSignerWalletAdapterProps['signMessage'] | undefined;
     signIn: SignInMessageSignerWalletAdapterProps['signIn'] | undefined;
+    /** `undefined` when the connected wallet does not support Privacy Rings keys. */
+    privacyRingsKeys: WalletPrivacyRingsKeys | undefined;
 }
 
 const EMPTY_ARRAY: ReadonlyArray<never> = [];
@@ -65,6 +68,17 @@ const DEFAULT_CONTEXT: Partial<WalletContextState> = {
     },
     signIn() {
         return Promise.reject(logMissingProviderError('call', 'signIn'));
+    },
+    privacyRingsKeys: {
+        getPublicKeys() {
+            return Promise.reject(logMissingProviderError('call', 'privacyRingsKeys.getPublicKeys'));
+        },
+        decryptUtxos() {
+            return Promise.reject(logMissingProviderError('call', 'privacyRingsKeys.decryptUtxos'));
+        },
+        grantView() {
+            return Promise.reject(logMissingProviderError('call', 'privacyRingsKeys.grantView'));
+        },
     },
 };
 Object.defineProperty(DEFAULT_CONTEXT, 'wallets', {

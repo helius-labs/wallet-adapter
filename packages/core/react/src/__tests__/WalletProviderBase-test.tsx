@@ -7,8 +7,10 @@
 import {
     type Adapter,
     BaseWalletAdapter,
+    WalletAccountError,
     WalletError,
     type WalletName,
+    WalletNotConnectedError,
     WalletNotReadyError,
     WalletReadyState,
 } from '@solana/wallet-adapter-base';
@@ -394,6 +396,137 @@ describe('WalletProviderBase', () => {
                 });
             });
         });
+    });
+    describe.each([
+        ['getPublicKeys', 'getPrivacyRingsPublicKeys', []],
+        ['decryptUtxos', 'decryptPrivacyRingsUtxos', [{ requests: [] }]],
+        ['grantView', 'grantPrivacyRingsView', [{ durationSeconds: 30 * 60 }]],
+    ] as const)('privacyRingsKeys.%s()', (method, adapterMethod, args) => {
+        function privacyRingsKeys() {
+            return ref.current?.getWalletContextState().privacyRingsKeys;
+        }
+        function getMethod() {
+            return privacyRingsKeys()?.[method] as ((...args: readonly unknown[]) => Promise<unknown>) | undefined;
+        }
+        function installAdapter(call: ReturnType<typeof jest.fn> = jest.fn()) {
+            Object.assign(fooWalletAdapter, {
+                getPrivacyRingsPublicKeys: jest.fn(),
+                decryptPrivacyRingsUtxos: jest.fn(),
+                grantPrivacyRingsView: jest.fn(),
+                [adapterMethod]: call,
+            });
+            return call;
+        }
+
+        it('is undefined for wallets without the capability', () => {
+            renderTest({ adapter: fooWalletAdapter });
+            expect(privacyRingsKeys()).toBeUndefined();
+        });
+
+        it('is undefined when the adapter defines the capability property as undefined', () => {
+            Object.assign(fooWalletAdapter, {
+                getPrivacyRingsPublicKeys: jest.fn(),
+                decryptPrivacyRingsUtxos: jest.fn(),
+                grantPrivacyRingsView: jest.fn(),
+                [adapterMethod]: undefined,
+            });
+            renderTest({ adapter: fooWalletAdapter });
+            expect(privacyRingsKeys()).toBeUndefined();
+        });
+
+        it('exposes the adapter capability after connecting', async () => {
+            const output = { result: method };
+            const call = installAdapter(jest.fn().mockResolvedValue(output));
+            renderTest({ adapter: fooWalletAdapter });
+            await act(async () => {
+                await fooWalletAdapter.connect();
+            });
+            await expect(getMethod()?.(...args)).resolves.toEqual(output);
+            expect(call).toHaveBeenCalledWith(...args);
+        });
+
+        it('resolves the capability again when the wallet switches accounts', async () => {
+            renderTest({ adapter: fooWalletAdapter });
+            await act(async () => {
+                await fooWalletAdapter.connect();
+            });
+            expect(privacyRingsKeys()).toBeUndefined();
+            const nextPublicKey = new PublicKey('Bar11111111111111111111111111111111111111111');
+            fooWalletAdapter.publicKey = nextPublicKey;
+            installAdapter();
+            act(() => {
+                fooWalletAdapter.emit('connect', nextPublicKey);
+            });
+            expect(privacyRingsKeys()).toBeDefined();
+        });
+
+        it('rejects a saved callback after disconnect without contacting the wallet', async () => {
+            const call = jest.fn();
+            const onError = jest.fn();
+            installAdapter(call);
+            renderTest({ adapter: fooWalletAdapter, onError });
+            await act(async () => {
+                await fooWalletAdapter.connect();
+            });
+            const saved = getMethod();
+            await act(async () => {
+                await fooWalletAdapter.disconnect();
+            });
+            await expect(saved?.(...args)).rejects.toThrow(WalletNotConnectedError);
+            expect(call).not.toHaveBeenCalled();
+            expect(onError).toHaveBeenCalledTimes(1);
+        });
+
+        it('rejects a saved callback after an account switch without contacting the wallet', async () => {
+            const call = jest.fn();
+            const onError = jest.fn();
+            installAdapter(call);
+            renderTest({ adapter: fooWalletAdapter, onError });
+            await act(async () => {
+                await fooWalletAdapter.connect();
+            });
+            const saved = getMethod();
+            const nextPublicKey = new PublicKey('Bar11111111111111111111111111111111111111111');
+            act(() => {
+                fooWalletAdapter.publicKey = nextPublicKey;
+                fooWalletAdapter.emit('connect', nextPublicKey);
+            });
+            await expect(saved?.(...args)).rejects.toThrow(WalletAccountError);
+            expect(call).not.toHaveBeenCalled();
+            expect(onError).toHaveBeenCalledTimes(1);
+        });
+
+        it('discards the result if the account switches during the wallet call', async () => {
+            const nextPublicKey = new PublicKey('Bar11111111111111111111111111111111111111111');
+            const call = jest.fn(async () => {
+                fooWalletAdapter.publicKey = nextPublicKey;
+                return { result: method };
+            });
+            installAdapter(call);
+            renderTest({ adapter: fooWalletAdapter });
+            await act(async () => {
+                await fooWalletAdapter.connect();
+            });
+            await expect(getMethod()?.(...args)).rejects.toThrow(WalletAccountError);
+            expect(call).toHaveBeenCalledTimes(1);
+        });
+    });
+    it('forwards version input to getPrivacyRingsPublicKeys', async () => {
+        const output = { privacyRingsAddress: new Uint8Array(99), version: 'v0' as const };
+        const getPrivacyRingsPublicKeys = jest.fn().mockResolvedValue(output);
+        Object.assign(fooWalletAdapter, {
+            getPrivacyRingsPublicKeys,
+            decryptPrivacyRingsUtxos: jest.fn(),
+            grantPrivacyRingsView: jest.fn(),
+        });
+        renderTest({ adapter: fooWalletAdapter });
+        await act(async () => {
+            await fooWalletAdapter.connect();
+        });
+        await expect(
+            ref.current?.getWalletContextState().privacyRingsKeys?.getPublicKeys({ version: 'v0' })
+        ).resolves.toEqual(output);
+        expect(getPrivacyRingsPublicKeys).toHaveBeenCalledWith({ version: 'v0' });
     });
     describe('when there is no adapter supplied', () => {
         beforeEach(() => {

@@ -27,11 +27,7 @@ import React, { FC, useMemo } from 'react';
 import { ConnectionProvider, WalletProvider } from '@solana/wallet-adapter-react';
 import { WalletAdapterNetwork } from '@solana/wallet-adapter-base';
 import { UnsafeBurnerWalletAdapter } from '@solana/wallet-adapter-wallets';
-import {
-    WalletModalProvider,
-    WalletDisconnectButton,
-    WalletMultiButton
-} from '@solana/wallet-adapter-react-ui';
+import { WalletModalProvider, WalletDisconnectButton, WalletMultiButton } from '@solana/wallet-adapter-react-ui';
 import { clusterApiUrl } from '@solana/web3.js';
 
 // Default styles that can be overridden by your app
@@ -70,7 +66,7 @@ export const Wallet: FC = () => {
                 <WalletModalProvider>
                     <WalletMultiButton />
                     <WalletDisconnectButton />
-                    { /* Your app's components go here, nested within the context providers. */ }
+                    {/* Your app's components go here, nested within the context providers. */}
                 </WalletModalProvider>
             </WalletProvider>
         </ConnectionProvider>
@@ -106,7 +102,7 @@ export const SendSOLToRandomAddress: FC = () => {
 
         const {
             context: { slot: minContextSlot },
-            value: { blockhash, lastValidBlockHeight }
+            value: { blockhash, lastValidBlockHeight },
         } = await connection.getLatestBlockhashAndContext();
 
         const signature = await sendTransaction(transaction, connection, { minContextSlot });
@@ -121,3 +117,43 @@ export const SendSOLToRandomAddress: FC = () => {
     );
 };
 ```
+
+## Use wallet-held Privacy Rings keys
+
+Wallets implementing the `privacyRings:key` Wallet Standard feature expose `useWallet().privacyRingsKeys`
+(`undefined` when unsupported).
+
+```tsx
+const { connected, privacyRingsKeys } = useWallet();
+
+async function readPrivateOutputs() {
+    if (!connected || !privacyRingsKeys) {
+        throw new Error('Connect a wallet that supports Privacy Rings keys');
+    }
+
+    // 1. Optional 30-minute view grant so decryptUtxos skips repeated prompts.
+    //    Pass `version: 'v0'` only for legacy accounts (default is `'v1'`).
+    await privacyRingsKeys.grantView({ durationSeconds: 30 * 60 });
+
+    // 2. Fetch the 99-byte Privacy Rings address (last 33 bytes are the tagged viewing public key).
+    const { privacyRingsAddress } = await privacyRingsKeys.getPublicKeys();
+    const viewingPublicKey = privacyRingsAddress.subarray(66);
+
+    // 3. Decrypt indexed UTXO ciphertexts; returns plaintexts (`undefined` per failed item)
+    //    and the 31-byte nullifier secret. Verify each decoded commitment before accepting it.
+    const { plaintexts, nullifierSecret } = await privacyRingsKeys.decryptUtxos({
+        requests: encryptedOutputs.map((output) => ({
+            ciphertext: output.ciphertext,
+            viewingPublicKey,
+            txViewingPublicKey: output.txViewingPublicKey,
+            salt: output.salt,
+            slotIndex: output.slotIndex,
+        })),
+    });
+}
+```
+
+Outside React, a connected `StandardWalletAdapter` exposes the same calls as `getPrivacyRingsPublicKeys`,
+`decryptPrivacyRingsUtxos`, and `grantPrivacyRingsView`. The methods are `undefined` when the connected account
+does not support the feature. Apps that do not use Wallet Adapter can call `getPrivacyRingsKeysClient(wallet, account)`
+from `@solana/wallet-standard-util` instead.

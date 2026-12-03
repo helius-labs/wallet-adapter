@@ -61,7 +61,12 @@
         "@solana/wallet-adapter-base": "workspace:^",
         "eslint": "8.22.0",
         "@ngraveio/bc-ur": "1.1.12",
-        "@types/web": "npm:typescript@^5.8.3"
+        "@types/web": "npm:typescript@^5.8.3",
+        "@solana/wallet-standard-features": "github:sergeytimoshin/wallet-standard#f4b7f49c6ebd2821cf867a1ec946e0af014dca20&path:/packages/core/features",
+        "@solana/wallet-standard-wallet-adapter-base": "github:sergeytimoshin/wallet-standard#f4b7f49c6ebd2821cf867a1ec946e0af014dca20&path:/packages/wallet-adapter/base",
+        "@solana/wallet-standard-wallet-adapter-base>@solana/wallet-standard-chains": "^1.1.2",
+        "@solana/wallet-standard-util": "github:sergeytimoshin/wallet-standard#f4b7f49c6ebd2821cf867a1ec946e0af014dca20&path:/packages/core/util",
+        "@solana/wallet-standard-util>@solana/wallet-standard-chains": "^1.1.2"
     },
     "@parcel/resolver-default": {
         "packageExports": true
