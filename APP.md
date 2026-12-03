@@ -136,15 +136,15 @@ async function readPrivateOutputs() {
     }
 
     // 1. Optional 30-minute view grant so decryptUtxos skips repeated prompts.
-    //    Pass `derivationMessageVersion: 'v0'` only for legacy accounts (default is `'v1'`).
+    //    Pass `version: 'v0'` only for legacy accounts (default is `'v1'`).
     await shieldedKeys.grantView({ durationSeconds: 30 * 60 });
 
     // 2. Fetch the 99-byte shielded address (last 33 bytes are the tagged viewing public key).
     const { shieldedAddress } = await shieldedKeys.getPublicKeys();
     const viewingPublicKey = shieldedAddress.subarray(66);
 
-    // 3. Decrypt indexed UTXO ciphertexts; returns raw plaintexts and the 31-byte nullifier secret.
-    //    Verify each decoded commitment against the indexed UTXO hash before accepting it.
+    // 3. Decrypt indexed UTXO ciphertexts; returns plaintexts (`undefined` per failed item)
+    //    and the 31-byte nullifier secret. Verify each decoded commitment before accepting it.
     const { plaintexts, nullifierSecret } = await shieldedKeys.decryptUtxos({
         requests: encryptedOutputs.map((output) => ({
             ciphertext: output.ciphertext,
@@ -152,7 +152,6 @@ async function readPrivateOutputs() {
             txViewingPublicKey: output.txViewingPublicKey,
             salt: output.salt,
             slotIndex: output.slotIndex,
-            label: output.label, // 'transfer' | 'ringDeposit'
         })),
     });
 }

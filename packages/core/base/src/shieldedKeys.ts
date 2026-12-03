@@ -1,6 +1,5 @@
 import type {
-    ShieldedDerivationMessageVersion,
-    TSPPDecryptLabel,
+    ShieldedKeysVersion,
     TSPPDecryptRequest,
     TSPPDecryptUtxosInput,
     TSPPDecryptUtxosOutput,
@@ -11,9 +10,8 @@ import type {
 } from '@solana/wallet-standard-features';
 import type { WalletAdapter, WalletAdapterProps } from './adapter.js';
 
-export type { ShieldedDerivationMessageVersion };
+export type { ShieldedKeysVersion };
 
-export type ShieldedDecryptLabel = TSPPDecryptLabel;
 export type ShieldedDecryptRequest = TSPPDecryptRequest;
 
 export type GetShieldedPublicKeysInput = Omit<TSPPGetPublicKeysInput, 'account'>;
